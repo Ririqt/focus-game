@@ -1,18 +1,47 @@
-import { useState } from 'react'
+import { useEffect, useReducer, useState } from 'react'
+import { DrillScreen } from './components/DrillScreen'
 import { IdleScreen } from './components/IdleScreen'
 import type { DrillMinutes } from './config'
+import { IDLE_SESSION, sessionReducer } from './session'
 
 function App() {
-  const [started, setStarted] = useState<DrillMinutes | null>(null)
+  const [session, dispatch] = useReducer(sessionReducer, IDLE_SESSION)
+  const [returned, setReturned] = useState(false)
+  const running = session.phase === 'warming' || session.phase === 'focused'
+
+  // Each tick only asks the reducer to read the clock again; nothing is counted.
+  useEffect(() => {
+    if (!running) return
+    const tick = () => dispatch({ type: 'tick', now: Date.now() })
+    const id = setInterval(tick, 250)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [running])
+
+  function start(minutes: DrillMinutes) {
+    dispatch({
+      type: 'start',
+      now: Date.now(),
+      durationMs: minutes * 60_000,
+      id: crypto.randomUUID(),
+      seed: Math.floor(Math.random() * 2 ** 32),
+    })
+  }
+
+  function quit() {
+    dispatch({ type: 'quit' })
+    setReturned(true)
+  }
 
   return (
     <main className="flex min-h-dvh items-center justify-center bg-slate-950 px-6 text-slate-100">
-      {started === null ? (
-        <IdleScreen onStart={setStarted} />
+      {session.phase === 'idle' ? (
+        <IdleScreen onStart={start} focusStart={returned} />
       ) : (
-        <p role="status" className="text-center text-lg text-emerald-100">
-          {started} minute drill ready. The timer arrives on day 2.
-        </p>
+        <DrillScreen session={session} onQuit={quit} />
       )}
     </main>
   )

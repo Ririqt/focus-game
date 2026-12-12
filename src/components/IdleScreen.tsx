@@ -3,9 +3,10 @@ import { APP_NAME, DEFAULT_MINUTES, DRILL_MINUTES, type DrillMinutes } from '../
 
 interface IdleScreenProps {
   onStart: (minutes: DrillMinutes) => void
+  focusStart?: boolean
 }
 
-export function IdleScreen({ onStart }: IdleScreenProps) {
+export function IdleScreen({ onStart, focusStart }: IdleScreenProps) {
   const [minutes, setMinutes] = useState<DrillMinutes>(DEFAULT_MINUTES)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -24,7 +25,7 @@ export function IdleScreen({ onStart }: IdleScreenProps) {
         <legend className="mb-3 w-full text-center text-sm text-slate-400">Drill length</legend>
         <div className="grid grid-cols-3 gap-3">
           {DRILL_MINUTES.map((option) => (
-            <label key={option} className="cursor-pointer">
+            <label key={option} className="relative cursor-pointer">
               <input
                 type="radio"
                 name="minutes"
@@ -43,6 +44,7 @@ export function IdleScreen({ onStart }: IdleScreenProps) {
 
       <button
         type="submit"
+        autoFocus={focusStart}
         className="w-full rounded-full bg-emerald-400 py-3 font-medium text-slate-950 transition-colors hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
       >
         Start
