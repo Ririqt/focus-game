@@ -2,13 +2,7 @@ import { WARMUP_MS } from './config'
 
 // Types from the design spec, section 6.
 export type Phase = 'idle' | 'warming' | 'focused' | 'baiting' | 'interrupted' | 'completed'
-export type BaitKind =
-  | 'earlyHarvest'
-  | 'stalledTimer'
-  | 'vanishingSeed'
-  | 'halfSentence'
-  | 'typo'
-export type PlantStage = 'seed' | 'sprout' | 'sapling' | 'bud' | 'bloom'
+export type BaitKind = 'earlyHarvest' | 'stalledTimer' | 'vanishingSeed' | 'halfSentence' | 'typo'
 
 export interface BaitEvent {
   id: string

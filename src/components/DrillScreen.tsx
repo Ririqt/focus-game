@@ -1,12 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { formatClock, remainingMs, warmupRemainingMs, type GameSession } from '../session'
 
-interface DrillScreenProps {
-  session: GameSession
-  onQuit: () => void
-}
-
-export function DrillScreen({ session, onQuit }: DrillScreenProps) {
+export function DrillScreen({ session, onQuit }: { session: GameSession; onQuit: () => void }) {
   const timer = useRef<HTMLDivElement>(null)
 
   // The Start button is gone by now, so move keyboard focus to the countdown.
