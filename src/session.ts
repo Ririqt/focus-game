@@ -1,4 +1,5 @@
 import { WARMUP_MS } from './config'
+import { CUE_MS, schedule } from './schedule'
 
 // Types from the design spec, section 6.
 export type Phase = 'idle' | 'warming' | 'focused' | 'baiting' | 'interrupted' | 'completed'
@@ -28,11 +29,14 @@ export interface GameSession {
   growth: number // 0..1, PlantStage is derived from it
   baits: BaitEvent[]
   seed: number
+  caught: number[] // the `at` of each dewdrop tapped
 }
 
 export type SessionAction =
   | { type: 'start'; now: number; durationMs: number; id: string; seed: number }
   | { type: 'tick'; now: number }
+  | { type: 'bait' | 'catch'; now: number }
+  | { type: 'recover' }
   | { type: 'quit' }
 
 export const IDLE_SESSION: GameSession = {
@@ -48,6 +52,7 @@ export const IDLE_SESSION: GameSession = {
   growth: 0,
   baits: [],
   seed: 0,
+  caught: [],
 }
 
 export function sessionReducer(session: GameSession, action: SessionAction): GameSession {
@@ -68,14 +73,60 @@ export function sessionReducer(session: GameSession, action: SessionAction): Gam
     }
     case 'tick': {
       const { phase, startedAt, endsAt } = session
-      if (phase !== 'warming' && phase !== 'focused') return session
+      if (!isRunning(phase)) return session
       const { now } = action
-      const next =
-        now >= endsAt! ? 'completed' : now >= startedAt! + WARMUP_MS ? 'focused' : 'warming'
-      const focusedMs = clamp(session.durationMs - (endsAt! - now), session.durationMs)
+      const done = now >= endsAt!
+      const elapsed = focusedMs(session, now)
       // Growth is kept: a clock moved backwards must not shrink the plant.
-      const growth = Math.max(session.growth, focusedMs / session.durationMs)
-      return { ...session, phase: next, growth, lastSeenAt: now }
+      const growth = Math.max(session.growth, elapsed / session.durationMs)
+
+      let baits = session.baits.map((bait): BaitEvent =>
+        bait.outcome === 'pending' && (done || now >= bait.expiresAt)
+          ? { ...bait, outcome: 'resisted' }
+          : bait,
+      )
+      // Only a cue that is still open shows, so a sleeping tab gets no late baits.
+      const cue = cueAt(session, elapsed)
+      const id = String(cue?.at)
+      if (!done && phase !== 'interrupted' && cue && cue.kind !== 'dewdrop') {
+        const expiresAt = now + cue.at + CUE_MS - elapsed
+        if (!baits.some((bait) => bait.id === id))
+          baits = [...baits, { id, kind: cue.kind, shownAt: now, expiresAt, outcome: 'pending' }]
+      }
+
+      const next = done
+        ? 'completed'
+        : phase === 'interrupted'
+          ? 'interrupted'
+          : baits.some((bait) => bait.outcome === 'pending')
+            ? 'baiting'
+            : now >= startedAt! + WARMUP_MS
+              ? 'focused'
+              : 'warming'
+      return { ...session, phase: next, growth, baits, lastSeenAt: now }
+    }
+    case 'bait': {
+      const { now } = action
+      const bait = pendingBait(session)
+      // A tap already on its way when the bait appeared is not a slip.
+      if (!bait || now - bait.shownAt < 300 || now >= bait.expiresAt) return session
+      const clicked: BaitEvent = { ...bait, outcome: 'clicked', reactionMs: now - bait.shownAt }
+      return {
+        ...session,
+        phase: 'interrupted',
+        resilience: Math.max(0, session.resilience - 20),
+        baits: session.baits.map((other) => (other === bait ? clicked : other)),
+      }
+    }
+    case 'catch': {
+      const cue = isRunning(session.phase) && activeDewdrop(session, action.now)
+      return cue ? { ...session, caught: [...session.caught, cue.at] } : session
+    }
+    case 'recover': {
+      if (session.phase !== 'interrupted') return session
+      // Zero is final: the plant relights, but the bloom stays lost.
+      const resilience = session.resilience && Math.min(100, session.resilience + 5)
+      return { ...session, phase: 'focused', resilience }
     }
     case 'quit':
       return IDLE_SESSION
@@ -84,13 +135,40 @@ export function sessionReducer(session: GameSession, action: SessionAction): Gam
 
 const clamp = (ms: number, max: number) => Math.min(Math.max(ms, 0), max)
 
+export const isRunning = (phase: Phase) => phase !== 'idle' && phase !== 'completed'
+
+// Read from the time left, so it stays right when a pause moves the end.
+const focusedMs = ({ durationMs, endsAt }: GameSession, now: number) =>
+  clamp(durationMs - (endsAt! - now), durationMs)
+
+const cueAt = ({ seed, durationMs }: GameSession, elapsed: number) =>
+  schedule(seed, durationMs).find((cue) => cue.at <= elapsed && elapsed < cue.at + CUE_MS)
+
+export const pendingBait = ({ baits }: GameSession) =>
+  baits.find((bait) => bait.outcome === 'pending')
+
+export function activeDewdrop(session: GameSession, now = session.lastSeenAt) {
+  const cue = cueAt(session, focusedMs(session, now))
+  return cue?.kind === 'dewdrop' && !session.caught.includes(cue.at) ? cue : undefined
+}
+
+// Why a drill would end without a bloom, or null if nothing stands in the way.
+export function missedBloom({ seed, durationMs, resilience, baits, caught }: GameSession) {
+  if (resilience <= 0) return 'your resilience ran out'
+  if (baits.some((bait) => bait.kind === 'earlyHarvest' && bait.outcome === 'clicked'))
+    return 'the bloom was collected early'
+  const drops = schedule(seed, durationMs).filter((cue) => cue.kind === 'dewdrop').length
+  // 60% of every scheduled dewdrop, so looking away cannot win.
+  return caught.length * 5 < drops * 3 ? 'too many dewdrops got away' : null
+}
+
 export const remainingMs = ({ endsAt, lastSeenAt, durationMs }: GameSession) =>
   clamp((endsAt ?? 0) - lastSeenAt, durationMs)
 
 export const warmupRemainingMs = ({ startedAt, lastSeenAt }: GameSession) =>
   clamp((startedAt ?? 0) + WARMUP_MS - lastSeenAt, WARMUP_MS)
 
-// Bloom is the finished drill; bud covers the 85% mark, where "early harvest" will appear.
+// Bloom is the finished drill; bud covers the 85% mark, where "early harvest" appears.
 export const plantStage = (growth: number): PlantStage =>
   growth >= 1
     ? 'bloom'

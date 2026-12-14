@@ -1,8 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
+import { schedule, type Cue } from './schedule'
 import {
+  activeDewdrop,
   formatClock,
   IDLE_SESSION,
+  missedBloom,
+  pendingBait,
   plantStage,
   remainingMs,
   sessionReducer,
@@ -76,6 +80,82 @@ describe('growth', () => {
     expect(at.map(plantStage)).toEqual(
       'seed seed sprout sprout sapling sapling bud bud bud bloom'.split(' '),
     )
+  })
+})
+
+const cues = schedule(7, 300_000)
+const cue = (kind: Cue['kind']) => cues.find((c) => c.kind === kind)!
+const on = (kind: Cue['kind'], offset = 0) => 6000 + cue(kind).at + offset
+const drops = cues.filter((c) => c.kind === 'dewdrop').map((c) => c.at)
+const act = (from: typeof warming, type: 'bait' | 'catch', now: number) =>
+  sessionReducer(from, { type, now })
+const recover = (from: typeof warming) => sessionReducer(from, { type: 'recover' })
+
+describe('baits', () => {
+  const baiting = tick(on('stalledTimer'))
+  const dimmed = act(baiting, 'bait', on('stalledTimer', 900))
+
+  it('shows on its cue and counts as resisted when it runs out', () => {
+    expect(baiting.phase).toBe('baiting')
+    expect(pendingBait(baiting)).toMatchObject({ kind: 'stalledTimer' })
+    const after = tick(on('stalledTimer', 8000), baiting)
+    expect(after.phase).toBe('focused')
+    expect(after.baits.map((b) => b.outcome)).toEqual(['resisted'])
+  })
+
+  it('is not shown late after a sleeping tab', () => {
+    expect(tick(on('stalledTimer', 8000)).baits).toEqual([])
+  })
+
+  it('ignores a click in the first 300 ms', () => {
+    expect(act(baiting, 'bait', on('stalledTimer', 299))).toBe(baiting)
+    expect(act(baiting, 'bait', on('stalledTimer', 300)).phase).toBe('interrupted')
+  })
+
+  it('dims the plant and costs resilience, and a recovery tap returns some', () => {
+    expect(dimmed).toMatchObject({ phase: 'interrupted', resilience: 80, growth: baiting.growth })
+    expect(dimmed.baits[0]).toMatchObject({ outcome: 'clicked', reactionMs: 900 })
+    expect(recover(dimmed)).toMatchObject({ phase: 'focused', resilience: 85 })
+    expect(recover(baiting)).toBe(baiting)
+  })
+
+  it('keeps zero resilience at zero', () => {
+    const last = act({ ...baiting, resilience: 20 }, 'bait', on('stalledTimer', 900))
+    expect(recover(last)).toMatchObject({ phase: 'focused', resilience: 0 })
+  })
+
+  it('adds no bait while the plant is dim, and can still finish or quit', () => {
+    const later = tick(on('earlyHarvest'), dimmed)
+    expect([later.phase, later.baits.length]).toEqual(['interrupted', 1])
+    expect(tick(999_999, dimmed).phase).toBe('completed')
+    expect(tick(999_999, baiting)).toMatchObject({ phase: 'completed' })
+    expect(sessionReducer(dimmed, { type: 'quit' })).toBe(IDLE_SESSION)
+  })
+})
+
+describe('bloom', () => {
+  it('counts a tapped dewdrop once, and only while it shows', () => {
+    const shown = tick(on('dewdrop'))
+    expect(activeDewdrop(shown)?.at).toBe(cue('dewdrop').at)
+    const caught = act(shown, 'catch', on('dewdrop', 100))
+    expect(caught.caught).toEqual([cue('dewdrop').at])
+    expect(activeDewdrop(caught)).toBeUndefined()
+    expect(act(caught, 'catch', on('dewdrop', 200))).toBe(caught)
+    expect(act(shown, 'catch', on('dewdrop', 8000))).toBe(shown)
+  })
+
+  it('needs 60% of the dewdrops, missed ones included', () => {
+    const done = tick(999_999)
+    const needed = Math.ceil((drops.length * 3) / 5)
+    expect(missedBloom({ ...done, caught: drops.slice(0, needed) })).toBeNull()
+    expect(missedBloom({ ...done, caught: drops.slice(0, needed - 1) })).toContain('dewdrops')
+  })
+
+  it('is lost to the early harvest or to zero resilience', () => {
+    const full = { ...tick(on('earlyHarvest')), caught: drops }
+    expect(missedBloom(full)).toBeNull()
+    expect(missedBloom(act(full, 'bait', on('earlyHarvest', 500)))).toContain('early')
+    expect(missedBloom({ ...full, resilience: 0 })).toContain('resilience')
   })
 })
 
