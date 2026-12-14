@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { formatClock, remainingMs, warmupRemainingMs, type GameSession } from '../session'
+import { Plant } from './Plant'
 
 export function DrillScreen({ session, onQuit }: { session: GameSession; onQuit: () => void }) {
   const timer = useRef<HTMLDivElement>(null)
@@ -16,7 +17,9 @@ export function DrillScreen({ session, onQuit }: { session: GameSession; onQuit:
       : 'Stay with it.'
 
   return (
-    <div className="flex w-full max-w-sm flex-col items-center gap-10">
+    <div className="flex w-full max-w-sm flex-col items-center gap-6">
+      <Plant growth={session.growth} seed={session.seed} />
+
       <div
         ref={timer}
         role="timer"

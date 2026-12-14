@@ -43,6 +43,7 @@ describe('drill countdown', () => {
 
   const status = () => screen.getByRole('status').textContent
   const pass = (ms: number) => act(() => vi.advanceTimersByTime(ms))
+  const plant = () => screen.getByRole('img').getAttribute('aria-label')
 
   it('warms up, counts down, completes and returns to Start', () => {
     vi.useFakeTimers()
@@ -55,11 +56,15 @@ describe('drill countdown', () => {
     pass(5000)
     expect(status()).toBe('Stay with it.')
     expect(timer.textContent).toBe('5:00')
+    expect(plant()).toBe('Plant: seed')
     pass(1000)
     expect(timer.textContent).toBe('4:59')
 
-    pass(299_000)
+    pass(149_000)
+    expect(plant()).toBe('Plant: sapling')
+    pass(150_000)
     expect(status()).toBe('Drill complete.')
+    expect(plant()).toBe('Plant: bloom')
     fireEvent.click(screen.getByRole('button', { name: 'Back to start' }))
     expect(document.activeElement).toBe(start())
   })
