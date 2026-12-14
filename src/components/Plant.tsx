@@ -3,8 +3,16 @@ import { plantStage, type PlantStage } from '../session'
 
 const LEAVES: Record<PlantStage, number> = { seed: 0, sprout: 2, sapling: 4, bud: 6, bloom: 6 }
 
-export function Plant({ growth, seed }: { growth: number; seed: number }) {
-  const stage = plantStage(growth)
+interface PlantProps {
+  growth: number
+  seed: number
+  dim?: boolean
+  noBloom?: boolean
+}
+
+export function Plant({ growth, seed, dim, noBloom }: PlantProps) {
+  const grown = plantStage(growth)
+  const stage = grown === 'bloom' && noBloom ? 'bud' : grown
   const next = random(seed)
   const lean = next() * 28 - 14
   const height = 20 + growth * 90
@@ -35,7 +43,12 @@ export function Plant({ growth, seed }: { growth: number; seed: number }) {
   const turn = next() * 60
 
   return (
-    <svg viewBox="0 0 200 220" role="img" aria-label={`Plant: ${stage}`} className="h-52 w-48">
+    <svg
+      viewBox="0 0 200 220"
+      role="img"
+      aria-label={`Plant: ${stage}${dim ? ', dimmed' : ''}`}
+      className={`h-52 w-48 motion-safe:transition-[opacity,filter] ${dim ? 'opacity-40 saturate-50' : ''}`}
+    >
       <circle cx={100} cy={22} r={7} className="fill-slate-600" />
       <path
         d="M28 196V106a72 77 0 0 1 144 0v90"

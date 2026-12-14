@@ -1,8 +1,24 @@
-import { useEffect, useRef } from 'react'
-import { formatClock, remainingMs, warmupRemainingMs, type GameSession } from '../session'
+import { useEffect, useRef, type Dispatch } from 'react'
+import { random } from '../schedule'
+import {
+  activeDewdrop,
+  formatClock,
+  missedBloom,
+  pendingBait,
+  remainingMs,
+  warmupRemainingMs,
+  type GameSession,
+  type SessionAction,
+} from '../session'
 import { Plant } from './Plant'
 
-export function DrillScreen({ session, onQuit }: { session: GameSession; onQuit: () => void }) {
+interface DrillScreenProps {
+  session: GameSession
+  dispatch: Dispatch<SessionAction>
+  onQuit: () => void
+}
+
+export function DrillScreen({ session, dispatch, onQuit }: DrillScreenProps) {
   const timer = useRef<HTMLDivElement>(null)
 
   // The Start button is gone by now, so move keyboard focus to the countdown.
@@ -10,15 +26,49 @@ export function DrillScreen({ session, onQuit }: { session: GameSession; onQuit:
 
   const warming = session.phase === 'warming'
   const completed = session.phase === 'completed'
+  const dimmed = session.phase === 'interrupted'
+  const missed = completed ? missedBloom(session) : null
   const message = warming
     ? `Get ready. ${session.durationMs / 60_000} minute drill.`
     : completed
-      ? 'Drill complete.'
-      : 'Stay with it.'
+      ? `Drill complete. ${missed ? `No bloom: ${missed}.` : 'Your plant bloomed.'}`
+      : dimmed
+        ? 'Your plant dimmed.'
+        : 'Stay with it.'
+
+  const bait = pendingBait(session)
+  // A stalled timer only freezes what is drawn; the real clock keeps running.
+  const clock = bait?.kind === 'stalledTimer' ? { ...session, lastSeenAt: bait.shownAt } : session
+  const drop = activeDewdrop(session)
+  const place = random(session.seed + (drop?.at ?? 0))
+  const offer = dimmed
+    ? { type: 'recover' as const, label: 'Relight the plant', color: 'bg-emerald-400' }
+    : bait && {
+        type: 'bait' as const,
+        label: bait.kind === 'earlyHarvest' ? 'Collect bloom' : 'Timer stuck? Fix',
+        color: 'bg-amber-300',
+      }
+
+  function tap(type: 'bait' | 'catch' | 'recover') {
+    dispatch(type === 'recover' ? { type } : { type, now: Date.now() })
+  }
 
   return (
     <div className="flex w-full max-w-sm flex-col items-center gap-6">
-      <Plant growth={session.growth} seed={session.seed} />
+      <div className="relative">
+        <Plant growth={session.growth} seed={session.seed} dim={dimmed} noBloom={missed !== null} />
+        {drop && (
+          <button
+            type="button"
+            aria-label="Catch dewdrop"
+            onClick={() => tap('catch')}
+            style={{ left: `${30 + place() * 40}%`, top: `${25 + place() * 45}%` }}
+            className="absolute grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-200"
+          >
+            <span className="size-5 rounded-full bg-sky-300 ring-4 ring-sky-300/30 motion-safe:animate-pulse" />
+          </button>
+        )}
+      </div>
 
       <div
         ref={timer}
@@ -28,12 +78,27 @@ export function DrillScreen({ session, onQuit }: { session: GameSession; onQuit:
       >
         {warming
           ? Math.ceil(warmupRemainingMs(session) / 1000)
-          : formatClock(remainingMs(session))}
+          : formatClock(remainingMs(clock))}
       </div>
 
       <p role="status" className="text-center text-lg text-slate-400">
         {message}
       </p>
+
+      {/* A fixed slot, so Quit never moves under a finger when a bait appears. */}
+      <div className="flex h-12 items-center">
+        {offer && (
+          // Keyed, so a new button never inherits focus and a held Enter cannot click it.
+          <button
+            key={offer.label}
+            type="button"
+            onClick={() => tap(offer.type)}
+            className={`${offer.color} rounded-full px-8 py-3 font-medium text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-100`}
+          >
+            {offer.label}
+          </button>
+        )}
+      </div>
 
       <button
         type="button"

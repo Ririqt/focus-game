@@ -63,10 +63,44 @@ describe('drill countdown', () => {
     pass(149_000)
     expect(plant()).toBe('Plant: sapling')
     pass(150_000)
-    expect(status()).toBe('Drill complete.')
-    expect(plant()).toBe('Plant: bloom')
+    // Nobody tapped a dewdrop: looking away does not win the bloom.
+    expect(status()).toBe('Drill complete. No bloom: too many dewdrops got away.')
+    expect(plant()).toBe('Plant: bud')
     fireEvent.click(screen.getByRole('button', { name: 'Back to start' }))
     expect(document.activeElement).toBe(start())
+  })
+
+  const button = (name: string) => screen.queryByRole('button', { name })
+
+  it('blooms when the dewdrops are caught and the baits left alone', () => {
+    vi.useFakeTimers()
+    render(<App />)
+    fireEvent.click(start())
+    for (let second = 0; second < 305; second++) {
+      pass(1000)
+      const drop = button('Catch dewdrop')
+      if (drop) fireEvent.click(drop)
+    }
+    expect(status()).toBe('Drill complete. Your plant bloomed.')
+    expect(plant()).toBe('Plant: bloom')
+  })
+
+  it('freezes the clock for a stalled timer, and "Fix" dims the plant until relit', () => {
+    vi.useFakeTimers()
+    render(<App />)
+    fireEvent.click(start())
+    const timer = screen.getByRole('timer')
+    for (let i = 0; i < 1200 && !button('Timer stuck? Fix'); i++) pass(250)
+    const frozen = timer.textContent
+    pass(2000)
+    expect(timer.textContent).toBe(frozen)
+    expect(document.activeElement).toBe(timer)
+
+    fireEvent.click(button('Timer stuck? Fix')!)
+    expect(plant()).toContain('dimmed')
+    expect(timer.textContent).not.toBe(frozen)
+    fireEvent.click(button('Relight the plant')!)
+    expect(plant()).not.toContain('dimmed')
   })
 
   it('quits from the warm-up', () => {

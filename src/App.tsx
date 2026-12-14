@@ -2,12 +2,12 @@ import { useEffect, useReducer, useState } from 'react'
 import { DrillScreen } from './components/DrillScreen'
 import { IdleScreen } from './components/IdleScreen'
 import type { DrillMinutes } from './config'
-import { IDLE_SESSION, sessionReducer } from './session'
+import { IDLE_SESSION, isRunning, sessionReducer } from './session'
 
 function App() {
   const [session, dispatch] = useReducer(sessionReducer, IDLE_SESSION)
   const [returned, setReturned] = useState(false)
-  const running = session.phase === 'warming' || session.phase === 'focused'
+  const running = isRunning(session.phase)
 
   // Each tick only asks the reducer to read the clock again; nothing is counted.
   useEffect(() => {
@@ -41,7 +41,7 @@ function App() {
       {session.phase === 'idle' ? (
         <IdleScreen onStart={start} focusStart={returned} />
       ) : (
-        <DrillScreen session={session} onQuit={quit} />
+        <DrillScreen session={session} dispatch={dispatch} onQuit={quit} />
       )}
     </main>
   )
