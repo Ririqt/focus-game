@@ -9,4 +9,20 @@ describe('Plant', () => {
     expect(markup(7)).toBe(markup(7))
     expect(markup(7)).not.toBe(markup(8))
   })
+
+  it('draws the parts that belong to each stage', () => {
+    const parts = ['.fill-amber-600', '.stroke-emerald-600', '.fill-emerald-500', '.fill-rose-400', '.fill-rose-300']
+    const drawn = [0, 0.2, 0.5, 0.8, 1].map((growth) => {
+      const { container } = render(<Plant growth={growth} seed={7} />)
+      return parts.map((part) => container.querySelectorAll(part).length)
+    })
+    expect(drawn).toEqual([
+      // seed, stem, leaves, bud, petals
+      [1, 0, 0, 0, 0],
+      [0, 1, 2, 0, 0],
+      [0, 1, 4, 0, 0],
+      [0, 1, 6, 1, 0],
+      [0, 1, 6, 0, 6],
+    ])
+  })
 })
