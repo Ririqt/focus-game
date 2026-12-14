@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   formatClock,
   IDLE_SESSION,
+  plantStage,
   remainingMs,
   sessionReducer,
   warmupRemainingMs,
@@ -48,6 +49,28 @@ describe('sessionReducer', () => {
   it('never shows more than the chosen length if the clock moves back', () => {
     expect(remainingMs(tick(0))).toBe(300_000)
     expect(warmupRemainingMs(tick(0))).toBe(5000)
+  })
+})
+
+describe('growth', () => {
+  it('follows the focused time, not the warm-up', () => {
+    expect(tick(5999).growth).toBe(0)
+    expect(tick(156_000).growth).toBe(0.5)
+  })
+
+  it('is full after one late tick', () => {
+    expect(tick(999_999).growth).toBe(1)
+  })
+
+  it('never goes down if the clock moves back', () => {
+    expect(tick(6000, tick(156_000)).growth).toBe(0.5)
+  })
+
+  it('names five stages, with bloom only when full', () => {
+    const at = [0, 0.099, 0.1, 0.349, 0.35, 0.649, 0.65, 0.85, 0.999, 1]
+    expect(at.map(plantStage)).toEqual(
+      'seed seed sprout sprout sapling sapling bud bud bud bloom'.split(' '),
+    )
   })
 })
 

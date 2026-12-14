@@ -4,6 +4,8 @@ import { WARMUP_MS } from './config'
 export type Phase = 'idle' | 'warming' | 'focused' | 'baiting' | 'interrupted' | 'completed'
 export type BaitKind = 'earlyHarvest' | 'stalledTimer' | 'vanishingSeed' | 'halfSentence' | 'typo'
 
+export type PlantStage = 'seed' | 'sprout' | 'sapling' | 'bud' | 'bloom'
+
 export interface BaitEvent {
   id: string
   kind: BaitKind
@@ -70,7 +72,10 @@ export function sessionReducer(session: GameSession, action: SessionAction): Gam
       const { now } = action
       const next =
         now >= endsAt! ? 'completed' : now >= startedAt! + WARMUP_MS ? 'focused' : 'warming'
-      return { ...session, phase: next, lastSeenAt: now }
+      const focusedMs = clamp(now - startedAt! - WARMUP_MS, session.durationMs)
+      // Growth is kept: a clock moved backwards must not shrink the plant.
+      const growth = Math.max(session.growth, focusedMs / session.durationMs)
+      return { ...session, phase: next, growth, lastSeenAt: now }
     }
     case 'quit':
       return IDLE_SESSION
@@ -84,6 +89,18 @@ export const remainingMs = ({ endsAt, lastSeenAt, durationMs }: GameSession) =>
 
 export const warmupRemainingMs = ({ startedAt, lastSeenAt }: GameSession) =>
   clamp((startedAt ?? 0) + WARMUP_MS - lastSeenAt, WARMUP_MS)
+
+// Bloom is the finished drill; bud covers the 85% mark, where "early harvest" will appear.
+export const plantStage = (growth: number): PlantStage =>
+  growth >= 1
+    ? 'bloom'
+    : growth >= 0.65
+      ? 'bud'
+      : growth >= 0.35
+        ? 'sapling'
+        : growth >= 0.1
+          ? 'sprout'
+          : 'seed'
 
 export function formatClock(ms: number): string {
   const seconds = Math.ceil(ms / 1000)
