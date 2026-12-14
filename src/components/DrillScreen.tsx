@@ -50,7 +50,7 @@ export function DrillScreen({ session, dispatch, onQuit }: DrillScreenProps) {
       }
 
   function tap(type: 'bait' | 'catch' | 'recover') {
-    dispatch(type === 'recover' ? { type } : { type, now: Date.now() })
+    dispatch({ type, now: Date.now() })
   }
 
   return (

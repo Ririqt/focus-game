@@ -99,6 +99,7 @@ describe('drill countdown', () => {
     fireEvent.click(button('Timer stuck? Fix')!)
     expect(plant()).toContain('dimmed')
     expect(timer.textContent).not.toBe(frozen)
+    pass(300)
     fireEvent.click(button('Relight the plant')!)
     expect(plant()).not.toContain('dimmed')
   })

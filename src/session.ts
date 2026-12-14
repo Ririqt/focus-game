@@ -35,8 +35,7 @@ export interface GameSession {
 export type SessionAction =
   | { type: 'start'; now: number; durationMs: number; id: string; seed: number }
   | { type: 'tick'; now: number }
-  | { type: 'bait' | 'catch'; now: number }
-  | { type: 'recover' }
+  | { type: 'bait' | 'catch' | 'recover'; now: number }
   | { type: 'quit' }
 
 export const IDLE_SESSION: GameSession = {
@@ -124,6 +123,9 @@ export function sessionReducer(session: GameSession, action: SessionAction): Gam
     }
     case 'recover': {
       if (session.phase !== 'interrupted') return session
+      // This button appears where the bait was, so a double tap must not relight at once.
+      const slip = session.baits.findLast((bait) => bait.outcome === 'clicked')
+      if (slip && action.now - (slip.shownAt + slip.reactionMs!) < 300) return session
       // Zero is final: the plant relights, but the bloom stays lost.
       const resilience = session.resilience && Math.min(100, session.resilience + 5)
       return { ...session, phase: 'focused', resilience }

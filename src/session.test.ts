@@ -89,7 +89,8 @@ const on = (kind: Cue['kind'], offset = 0) => 6000 + cue(kind).at + offset
 const drops = cues.filter((c) => c.kind === 'dewdrop').map((c) => c.at)
 const act = (from: typeof warming, type: 'bait' | 'catch', now: number) =>
   sessionReducer(from, { type, now })
-const recover = (from: typeof warming) => sessionReducer(from, { type: 'recover' })
+const recover = (from: typeof warming, now = on('stalledTimer', 2000)) =>
+  sessionReducer(from, { type: 'recover', now })
 
 describe('baits', () => {
   const baiting = tick(on('stalledTimer'))
@@ -117,6 +118,11 @@ describe('baits', () => {
     expect(dimmed.baits[0]).toMatchObject({ outcome: 'clicked', reactionMs: 900 })
     expect(recover(dimmed)).toMatchObject({ phase: 'focused', resilience: 85 })
     expect(recover(baiting)).toBe(baiting)
+  })
+
+  it('ignores the second half of a double tap, so the dim is seen', () => {
+    expect(recover(dimmed, on('stalledTimer', 1199))).toBe(dimmed)
+    expect(recover(dimmed, on('stalledTimer', 1200)).phase).toBe('focused')
   })
 
   it('keeps zero resilience at zero', () => {
