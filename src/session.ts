@@ -72,7 +72,7 @@ export function sessionReducer(session: GameSession, action: SessionAction): Gam
       const { now } = action
       const next =
         now >= endsAt! ? 'completed' : now >= startedAt! + WARMUP_MS ? 'focused' : 'warming'
-      const focusedMs = clamp(now - startedAt! - WARMUP_MS, session.durationMs)
+      const focusedMs = clamp(session.durationMs - (endsAt! - now), session.durationMs)
       // Growth is kept: a clock moved backwards must not shrink the plant.
       const growth = Math.max(session.growth, focusedMs / session.durationMs)
       return { ...session, phase: next, growth, lastSeenAt: now }

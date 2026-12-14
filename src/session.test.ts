@@ -62,6 +62,11 @@ describe('growth', () => {
     expect(tick(999_999).growth).toBe(1)
   })
 
+  it('reads the time left, so a pushed-back end does not count as growth', () => {
+    const resumed = { ...tick(6000), endsAt: 366_000 }
+    expect(tick(216_000, resumed).growth).toBe(0.5)
+  })
+
   it('never goes down if the clock moves back', () => {
     expect(tick(6000, tick(156_000)).growth).toBe(0.5)
   })
