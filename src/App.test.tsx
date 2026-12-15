@@ -41,6 +41,7 @@ describe('idle screen', () => {
 describe('drill countdown', () => {
   afterEach(() => {
     vi.useRealTimers()
+    Reflect.deleteProperty(document, 'hidden')
   })
 
   const status = () => screen.getByRole('status').textContent
@@ -122,7 +123,6 @@ describe('drill countdown', () => {
     hide(false)
     expect(status()).toBe('Your plant dimmed.')
     expect(screen.getByRole('timer').textContent).toBe('4:45')
-    Reflect.deleteProperty(document, 'hidden')
   })
 
   // A drill saved `awayMs` ago, 10 seconds after it started.
@@ -147,6 +147,14 @@ describe('drill countdown', () => {
     render(<App saved={savedDrill(120_000)} />)
     expect(status()).toContain('abandoned')
     expect(document.activeElement).toBe(start())
+  })
+
+  it('waits until a page restored in the background is shown', () => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+    render(<App saved={savedDrill(120_000)} />)
+    expect(status()).toBe('Stay with it.')
+    hide(false)
+    expect(status()).toContain('abandoned')
   })
 
   it('quits from the warm-up', () => {

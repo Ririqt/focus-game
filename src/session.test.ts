@@ -178,6 +178,10 @@ describe('leaving', () => {
     expect(back(focused, 105_000).endsAt).toBe(306_000)
   })
 
+  it('ignores a clock moved backwards', () => {
+    expect(back(focused, 0)).toMatchObject({ resilience: 100, endsAt: 306_000 })
+  })
+
   it('pauses past the grace and dims the plant, once', () => {
     const away = back(focused, 130_000)
     expect(away).toMatchObject({ phase: 'interrupted', resilience: 80, endsAt: 331_000 })
