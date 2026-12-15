@@ -4,9 +4,10 @@ import { APP_NAME, DEFAULT_MINUTES, DRILL_MINUTES, type DrillMinutes } from '../
 interface IdleScreenProps {
   onStart: (minutes: DrillMinutes) => void
   focusStart?: boolean
+  note?: string
 }
 
-export function IdleScreen({ onStart, focusStart }: IdleScreenProps) {
+export function IdleScreen({ onStart, focusStart, note }: IdleScreenProps) {
   const [minutes, setMinutes] = useState<DrillMinutes>(DEFAULT_MINUTES)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -19,6 +20,11 @@ export function IdleScreen({ onStart, focusStart }: IdleScreenProps) {
       <div className="text-center">
         <h1 className="text-4xl font-light tracking-wide text-emerald-200">{APP_NAME}</h1>
         <p className="mt-3 text-sm text-slate-400">Keep your eyes here. Let the plant grow.</p>
+        {note && (
+          <p role="status" className="mt-3 text-sm text-amber-200">
+            {note}
+          </p>
+        )}
       </div>
 
       <fieldset className="w-full">

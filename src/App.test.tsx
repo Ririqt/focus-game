@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { APP_NAME } from './config'
+import { IDLE_SESSION, sessionReducer } from './session'
+import { loadSession } from './storage'
 
 const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name })
 const start = () => screen.getByRole('button', { name: 'Start' })
@@ -102,6 +104,49 @@ describe('drill countdown', () => {
     pass(300)
     fireEvent.click(button('Relight the plant')!)
     expect(plant()).not.toContain('dimmed')
+  })
+
+  function hide(hidden: boolean) {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: hidden })
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+  }
+
+  it('pauses while the page is hidden, and charges on return', () => {
+    vi.useFakeTimers()
+    render(<App />)
+    fireEvent.click(start())
+    pass(15_000)
+    hide(true)
+    pass(30_000)
+    expect(status()).toBe('Stay with it.')
+    hide(false)
+    expect(status()).toBe('Your plant dimmed.')
+    expect(screen.getByRole('timer').textContent).toBe('4:45')
+    Reflect.deleteProperty(document, 'hidden')
+  })
+
+  // A drill saved `awayMs` ago, 10 seconds after it started.
+  function savedDrill(awayMs: number) {
+    const then = Date.now() - awayMs
+    const start = { type: 'start' as const, now: then - 10_000, durationMs: 300_000, id: 'a', seed: 7 }
+    const drill = sessionReducer(IDLE_SESSION, start)
+    return sessionReducer({ ...drill, lastSeenAt: then }, { type: 'tick', now: then })
+  }
+
+  it('carries on a saved drill, and keeps saving it', async () => {
+    vi.useFakeTimers()
+    render(<App saved={savedDrill(1000)} />)
+    expect(status()).toBe('Stay with it.')
+    pass(1000)
+    expect((await loadSession())?.lastSeenAt).toBe(Date.now())
+    fireEvent.click(screen.getByRole('button', { name: 'Quit' }))
+    expect(await loadSession()).toBeNull()
+  })
+
+  it('says so when a saved drill was left too long', () => {
+    render(<App saved={savedDrill(120_000)} />)
+    expect(status()).toContain('abandoned')
+    expect(document.activeElement).toBe(start())
   })
 
   it('quits from the warm-up', () => {
