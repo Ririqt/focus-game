@@ -1,4 +1,4 @@
-import { WARMUP_MS } from './config'
+import { GRACE_MS, LONG_GAP_MS, WARMUP_MS } from './config'
 import { CUE_MS, schedule } from './schedule'
 
 // Types from the design spec, section 6.
@@ -54,6 +54,32 @@ export const IDLE_SESSION: GameSession = {
   caught: [],
 }
 
+// An idle session the start screen can tell apart, so it can say what happened.
+export const ABANDONED_SESSION: GameSession = { ...IDLE_SESSION }
+
+// Time away beyond the grace does not count towards the drill, and it costs resilience.
+function afterAbsence(session: GameSession, now: number): GameSession {
+  const { lastSeenAt } = session
+  const startedAt = session.startedAt!
+  const endsAt = session.endsAt!
+  const gap = now - lastSeenAt
+  // A drill that ran out within the grace simply finishes.
+  if (gap <= GRACE_MS || endsAt - lastSeenAt <= GRACE_MS) return session
+  // Nothing has grown yet during the warm-up, so it just waits.
+  const warming = lastSeenAt < startedAt + WARMUP_MS
+  const shift = warming ? gap : gap - GRACE_MS
+  const moved = { ...session, startedAt: startedAt + shift, endsAt: endsAt + shift }
+  if (warming) return moved
+  return {
+    ...moved,
+    phase: 'interrupted',
+    resilience: Math.max(0, session.resilience - 20),
+    baits: session.baits.map((bait) =>
+      bait.outcome === 'pending' ? { ...bait, outcome: 'resisted' } : bait,
+    ),
+  }
+}
+
 export function sessionReducer(session: GameSession, action: SessionAction): GameSession {
   switch (action.type) {
     case 'start': {
@@ -71,21 +97,23 @@ export function sessionReducer(session: GameSession, action: SessionAction): Gam
       }
     }
     case 'tick': {
-      const { phase, startedAt, endsAt } = session
-      if (!isRunning(phase)) return session
+      if (!isRunning(session.phase)) return session
       const { now } = action
+      if (now - session.lastSeenAt >= LONG_GAP_MS) return ABANDONED_SESSION
+      const current = afterAbsence(session, now)
+      const { phase, startedAt, endsAt } = current
       const done = now >= endsAt!
-      const elapsed = focusedMs(session, now)
+      const elapsed = focusedMs(current, now)
       // Growth is kept: a clock moved backwards must not shrink the plant.
-      const growth = Math.max(session.growth, elapsed / session.durationMs)
+      const growth = Math.max(current.growth, elapsed / current.durationMs)
 
-      let baits = session.baits.map((bait): BaitEvent =>
+      let baits = current.baits.map((bait): BaitEvent =>
         bait.outcome === 'pending' && (done || now >= bait.expiresAt)
           ? { ...bait, outcome: 'resisted' }
           : bait,
       )
       // Only a cue that is still open shows, so a sleeping tab gets no late baits.
-      const cue = cueAt(session, elapsed)
+      const cue = cueAt(current, elapsed)
       const id = String(cue?.at)
       if (!done && phase !== 'interrupted' && cue && cue.kind !== 'dewdrop') {
         const expiresAt = now + cue.at + CUE_MS - elapsed
@@ -102,7 +130,7 @@ export function sessionReducer(session: GameSession, action: SessionAction): Gam
             : now >= startedAt! + WARMUP_MS
               ? 'focused'
               : 'warming'
-      return { ...session, phase: next, growth, baits, lastSeenAt: now }
+      return { ...current, phase: next, growth, baits, lastSeenAt: now }
     }
     case 'bait': {
       const { now } = action

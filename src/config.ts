@@ -5,3 +5,7 @@ export const DRILL_MINUTES = [5, 7, 10] as const
 export type DrillMinutes = (typeof DRILL_MINUTES)[number]
 export const DEFAULT_MINUTES: DrillMinutes = 5
 export const WARMUP_MS = 5000
+// Leaving a drill is free for this long, then the round pauses and resilience drops.
+export const GRACE_MS = 5000
+// Away this long and the drill is abandoned. The spec gives no number; change it freely.
+export const LONG_GAP_MS = 60_000

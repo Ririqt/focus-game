@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { schedule, type Cue } from './schedule'
 import {
+  ABANDONED_SESSION,
   activeDewdrop,
   formatClock,
   IDLE_SESSION,
@@ -16,7 +17,11 @@ import {
 
 const start: SessionAction = { type: 'start', now: 1000, durationMs: 300_000, id: 'a', seed: 7 }
 const warming = sessionReducer(IDLE_SESSION, start)
-const tick = (now: number, from = warming) => sessionReducer(from, { type: 'tick', now })
+// As if the page had been watched until now, so a jump in time is not an absence.
+const tick = (now: number, from = warming) =>
+  sessionReducer({ ...from, lastSeenAt: now }, { type: 'tick', now })
+// One tick after being away since the last one.
+const back = (from: typeof warming, now: number) => sessionReducer(from, { type: 'tick', now })
 
 describe('sessionReducer', () => {
   it('starts warming with stored timestamps', () => {
@@ -35,7 +40,7 @@ describe('sessionReducer', () => {
     expect(tick(306_000, focused).phase).toBe('completed')
   })
 
-  it('completes on one late tick, as after a sleeping tab', () => {
+  it('completes on a tick far past the end', () => {
     expect(tick(999_999).phase).toBe('completed')
   })
 
@@ -47,7 +52,7 @@ describe('sessionReducer', () => {
 
   it('ignores a second start, and ticks while idle', () => {
     expect(sessionReducer(warming, { ...start, id: 'b' })).toBe(warming)
-    expect(tick(6000, IDLE_SESSION)).toBe(IDLE_SESSION)
+    expect(back(IDLE_SESSION, 6000)).toBe(IDLE_SESSION)
   })
 
   it('never shows more than the chosen length if the clock moves back', () => {
@@ -162,6 +167,48 @@ describe('bloom', () => {
     expect(missedBloom(full)).toBeNull()
     expect(missedBloom(act(full, 'bait', on('earlyHarvest', 500)))).toContain('early')
     expect(missedBloom({ ...full, resilience: 0 })).toContain('resilience')
+  })
+})
+
+describe('leaving', () => {
+  const focused = tick(100_000) // 3:26 left of 5:00
+
+  it('costs nothing within 5 seconds', () => {
+    expect(back(focused, 105_000)).toMatchObject({ phase: 'focused', resilience: 100 })
+    expect(back(focused, 105_000).endsAt).toBe(306_000)
+  })
+
+  it('pauses past the grace and dims the plant, once', () => {
+    const away = back(focused, 130_000)
+    expect(away).toMatchObject({ phase: 'interrupted', resilience: 80, endsAt: 331_000 })
+    expect(remainingMs(away)).toBe(201_000)
+    expect(back(away, 130_000)).toEqual(away)
+    expect(recover(away, 131_000)).toMatchObject({ phase: 'focused', resilience: 85 })
+  })
+
+  it('lets the warm-up wait, at no cost', () => {
+    const away = back(tick(3000), 33_000)
+    expect(away).toMatchObject({ phase: 'warming', resilience: 100 })
+    expect(warmupRemainingMs(away)).toBe(3000)
+    expect(away.endsAt).toBe(336_000)
+  })
+
+  it('finishes a drill that ran out within the grace', () => {
+    const done = back(tick(302_000), 340_000)
+    expect(done).toMatchObject({ phase: 'completed', resilience: 100 })
+  })
+
+  it('abandons after 60 seconds, even past the end', () => {
+    expect(back(focused, 159_999).phase).toBe('interrupted')
+    expect(back(focused, 160_000)).toBe(ABANDONED_SESSION)
+    expect(back(tick(302_000), 999_999)).toBe(ABANDONED_SESSION)
+    expect(ABANDONED_SESSION.phase).toBe('idle')
+  })
+
+  it('closes a bait that was showing, as resisted', () => {
+    const away = back(tick(on('stalledTimer')), on('stalledTimer', 30_000))
+    expect(away.baits.map((b) => b.outcome)).toEqual(['resisted'])
+    expect(pendingBait(away)).toBeUndefined()
   })
 })
 
