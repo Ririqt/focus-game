@@ -1,32 +1,33 @@
-# React + TypeScript + Vite
+# Bait Block
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A short focus drill. A plant grows under a glass dome while you keep your eyes on it, and baits try to get you to click. The plan is to turn it into a Chrome extension with a work lock for distracting sites.
 
-Currently, two official plugins are available:
+It is practice and friction, not treatment. "Bait Block" is a working name.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## The drill so far
 
-## React Compiler
+- Pick 5, 7 or 10 minutes. After a 5 second warm-up the countdown starts.
+- Leave the baits alone. Clicking one dims the plant until you relight it.
+- Tap the dewdrops. Missing too many means no bloom.
+- Leaving for more than 5 seconds costs resilience, and after 60 seconds the drill is abandoned.
+- A reload keeps a running drill.
+- Brown noise plays during the drill and a chime marks the end. Mute is in the top corner.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Streaks, round summaries, the extension and the work lock are not built yet. The [design spec](docs/superpowers/specs/2026-12-12-bait-block-design.md) has the day-by-day order.
 
-## Expanding the Oxlint configuration
+## Run it
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+npm install
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Check it
+
+```sh
+npm test
+npm run lint
+npm run build
+```
+
+Built with React, TypeScript, Vite, Tailwind CSS and Vitest.
