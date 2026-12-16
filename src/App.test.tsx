@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { APP_NAME } from './config'
 import { IDLE_SESSION, sessionReducer } from './session'
-import { loadSession } from './storage'
+import { loadMuted, loadSession } from './storage'
 
 const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name })
 const start = () => screen.getByRole('button', { name: 'Start' })
@@ -162,5 +162,92 @@ describe('drill countdown', () => {
     fireEvent.click(start())
     fireEvent.click(screen.getByRole('button', { name: 'Quit' }))
     expect(document.activeElement).toBe(start())
+  })
+
+  // jsdom has no Web Audio. This one only records what is made, started and stopped.
+  describe('sound', () => {
+    const sources: { loop: boolean; buffer?: { length: number }; on?: boolean }[] = []
+    const tones: { frequency: { value: number }; at?: number }[] = []
+    const gains: { value: number }[] = []
+    const node = { connect() {} }
+
+    class FakeAudio {
+      state = 'running'
+      currentTime = 0
+      sampleRate = 100
+      destination = node
+      createBuffer(channels: number, length: number) {
+        return { length: length * channels, getChannelData: () => new Float32Array(length) }
+      }
+      createGain() {
+        const gain = { value: 1, setValueAtTime() {}, exponentialRampToValueAtTime() {} }
+        gains.push(gain)
+        return { ...node, gain }
+      }
+      createBufferSource() {
+        const source = { ...node, loop: false, on: false, start: () => {}, stop: () => {} }
+        Object.assign(source, { start: () => (source.on = true), stop: () => (source.on = false) })
+        sources.push(source)
+        return source
+      }
+      createOscillator() {
+        const tone = { ...node, frequency: { value: 0 }, at: 0, start: () => {}, stop() {} }
+        Object.assign(tone, { start: (at: number) => (tone.at = at) })
+        tones.push(tone)
+        return tone
+      }
+    }
+
+    beforeEach(() => {
+      sources.length = tones.length = gains.length = 0
+      vi.stubGlobal('AudioContext', FakeAudio)
+      vi.useFakeTimers()
+    })
+    afterEach(() => void vi.unstubAllGlobals())
+
+    const playing = () => sources.filter((source) => source.on)
+    const mute = () => screen.getByRole('button', { name: 'Mute' })
+
+    it('loops the noise from Start, but not while hidden or after Quit', () => {
+      render(<App />)
+      expect(gains).toHaveLength(0)
+      fireEvent.click(start())
+      expect(playing()).toMatchObject([{ loop: true, buffer: { length: 1000 } }])
+      hide(true)
+      expect(playing()).toHaveLength(0)
+      hide(false)
+      expect(playing()).toHaveLength(1)
+      fireEvent.click(screen.getByRole('button', { name: 'Quit' }))
+      expect(playing()).toHaveLength(0)
+    })
+
+    it('swaps the noise for one chime when the drill completes', () => {
+      render(<App />)
+      fireEvent.click(start())
+      pass(306_000)
+      expect(playing()).toHaveLength(0)
+      expect(tones.map((tone) => tone.frequency.value)).toEqual([523.25, 783.99, 1046.5])
+      expect(tones.map((tone) => tone.at)).toEqual([0, 0.12, 0.24])
+    })
+
+    it('mutes everything, and starts the way it was remembered', async () => {
+      render(<App muted />)
+      expect(mute().getAttribute('aria-pressed')).toBe('true')
+      fireEvent.click(start())
+      expect(gains[0].value).toBe(0)
+      fireEvent.click(mute())
+      expect(gains[0].value).toBe(1)
+      expect(await loadMuted()).toBe(false)
+      fireEvent.click(mute())
+      expect(gains[0].value).toBe(0)
+      expect(await loadMuted()).toBe(true)
+    })
+
+    it.each(['pointerDown', 'keyDown'] as const)('wakes a restored drill on %s', (press) => {
+      render(<App saved={savedDrill(1000)} />)
+      expect(playing()).toHaveLength(0)
+      fireEvent[press](document.body)
+      expect(playing()).toHaveLength(1)
+    })
   })
 })

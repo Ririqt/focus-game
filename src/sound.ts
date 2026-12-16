@@ -1,8 +1,4 @@
-const LOOP_SECONDS = 10
-const FADE_SECONDS = 1
 const CHIME_HZ = [523.25, 783.99, 1046.5]
-const CHIME_GAP_S = 0.12
-const CHIME_DECAY_S = 2.5
 
 // Brown noise with `fade` extra samples folded back into its head, so the loop has no seam.
 export function brownNoise(length: number, fade: number, random = Math.random) {
@@ -34,8 +30,8 @@ export function createSound() {
     if (!context || !wanted || noise) return
     if (!buffer) {
       const rate = context.sampleRate
-      buffer = context.createBuffer(1, LOOP_SECONDS * rate, rate)
-      buffer.getChannelData(0).set(brownNoise(buffer.length, FADE_SECONDS * rate))
+      buffer = context.createBuffer(1, 10 * rate, rate) // a 10 s loop
+      buffer.getChannelData(0).set(brownNoise(buffer.length, rate)) // 1 s crossfade
     }
     noise = context.createBufferSource()
     noise.buffer = buffer
@@ -73,17 +69,17 @@ export function createSound() {
       // A suspended context would hold the notes and play them at some later press.
       if (context?.state !== 'running') return
       for (const [index, hz] of CHIME_HZ.entries()) {
-        const start = context.currentTime + index * CHIME_GAP_S
+        const start = context.currentTime + index * 0.12
         const tone = context.createOscillator()
         const level = context.createGain()
         tone.frequency.value = hz
         level.gain.setValueAtTime(0.2, start)
         // An exponential ramp cannot reach zero.
-        level.gain.exponentialRampToValueAtTime(0.001, start + CHIME_DECAY_S)
+        level.gain.exponentialRampToValueAtTime(0.001, start + 2.5)
         tone.connect(level)
         level.connect(master)
         tone.start(start)
-        tone.stop(start + CHIME_DECAY_S)
+        tone.stop(start + 2.5)
       }
     },
   }

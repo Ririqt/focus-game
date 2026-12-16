@@ -9,11 +9,16 @@ import {
   sessionReducer,
   type GameSession,
 } from './session'
-import { saveSession } from './storage'
+import { createSound } from './sound'
+import { saveMuted, saveSession } from './storage'
 
-function App({ saved }: { saved?: GameSession | null }) {
+type AppProps = { saved?: GameSession | null; muted?: boolean }
+
+function App({ saved, muted: savedMuted = false }: AppProps) {
   const [session, dispatch] = useReducer(sessionReducer, saved ?? IDLE_SESSION)
   const [returned, setReturned] = useState(false)
+  const [muted, setMuted] = useState(savedMuted)
+  const [sound] = useState(createSound)
   const running = isRunning(session.phase)
   const abandoned = session === ABANDONED_SESSION
 
@@ -38,7 +43,31 @@ function App({ saved }: { saved?: GameSession | null }) {
     }
   }, [running])
 
+  useEffect(() => {
+    sound.setMuted(muted)
+    void saveMuted(muted)
+  }, [sound, muted])
+
+  // Noise for as long as the drill is on screen. A restored drill had no Start click,
+  // so any press may be the one that lets audio run.
+  useEffect(() => {
+    if (!running) return
+    const follow = () => sound.setNoise(!document.hidden)
+    follow()
+    const stop = new AbortController()
+    document.addEventListener('visibilitychange', follow, stop)
+    document.addEventListener('pointerdown', sound.unlock, stop)
+    document.addEventListener('keydown', sound.unlock, stop)
+    return () => { stop.abort(); sound.setNoise(false) }
+  }, [running, sound])
+
+  useEffect(() => {
+    if (session.phase === 'completed') sound.chime()
+  }, [session.phase, sound])
+
   function start(minutes: DrillMinutes) {
+    // Browsers only let audio begin inside a click, so this cannot wait for an effect.
+    sound.unlock()
     dispatch({
       type: 'start',
       now: Date.now(),
@@ -64,6 +93,15 @@ function App({ saved }: { saved?: GameSession | null }) {
       ) : (
         <DrillScreen session={session} dispatch={dispatch} onQuit={quit} />
       )}
+      {/* Last in the page, so Tab still reaches the drill controls first. */}
+      <button
+        type="button"
+        aria-pressed={muted}
+        onClick={() => setMuted(!muted)}
+        className="fixed right-4 top-4 rounded-full border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:border-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 aria-pressed:border-amber-300 aria-pressed:bg-amber-300 aria-pressed:text-slate-950"
+      >
+        Mute
+      </button>
     </main>
   )
 }
