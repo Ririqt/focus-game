@@ -98,7 +98,7 @@ function App({ saved, muted: savedMuted = false }: AppProps) {
         type="button"
         aria-pressed={muted}
         onClick={() => setMuted(!muted)}
-        className="fixed right-4 top-4 rounded-full border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:border-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 aria-pressed:border-amber-300 aria-pressed:bg-amber-300 aria-pressed:text-slate-950"
+        className="fixed right-4 top-4 rounded-full border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:border-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 aria-pressed:border-slate-300 aria-pressed:bg-slate-300 aria-pressed:text-slate-950"
       >
         Mute
       </button>
