@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { IDLE_SESSION, sessionReducer } from './session'
-import { loadSession, saveSession } from './storage'
+import { countDrill, loadSession, loadStreak, saveSession } from './storage'
+import { NO_STREAK } from './streak'
 
 const start = { type: 'start', now: 1000, durationMs: 300_000, id: 'a', seed: 7 } as const
 const drill = { ...sessionReducer(IDLE_SESSION, start), caught: [25_000] }
@@ -23,6 +24,26 @@ describe('storage', () => {
     for (const text of bad) {
       localStorage.setItem('bait-block:session', text)
       expect(await loadSession()).toBeNull()
+    }
+  })
+})
+
+describe('streak storage', () => {
+  const noon = new Date(2026, 11, 18, 12).getTime()
+
+  it('builds on what is stored, not on what a caller remembers', async () => {
+    await countDrill(noon)
+    expect(await countDrill(noon)).toMatchObject({ current: 1, totalSessions: 2 })
+    expect(await loadStreak()).toMatchObject({ totalSessions: 2 })
+  })
+
+  it('starts over from what it cannot use', async () => {
+    const good = { current: 1, best: 1, lastCompletedDay: '2026-12-18', totalSessions: 1 }
+    const bad = ['{oops', 'null', '{}', JSON.stringify({ ...good, current: '1' })]
+    bad.push(JSON.stringify({ ...good, lastCompletedDay: 7 }))
+    for (const text of bad) {
+      localStorage.setItem('bait-block:streak', text)
+      expect(await loadStreak()).toEqual(NO_STREAK)
     }
   })
 })
