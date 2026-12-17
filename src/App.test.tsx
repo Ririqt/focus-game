@@ -1,10 +1,12 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { StrictMode } from 'react'
 import App from './App'
 import { APP_NAME } from './config'
 import { IDLE_SESSION, sessionReducer } from './session'
-import { loadMuted, loadSession } from './storage'
+import { loadMuted, loadSession, loadStreak } from './storage'
+import { NO_STREAK, recordDrill } from './streak'
 
 const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name })
 const start = () => screen.getByRole('button', { name: 'Start' })
@@ -155,6 +157,53 @@ describe('drill countdown', () => {
     expect(status()).toBe('Stay with it.')
     hide(false)
     expect(status()).toContain('abandoned')
+  })
+
+  // The async clock lets the streak be read back after the drill ends.
+  const finish = () => act(() => vi.advanceTimersByTimeAsync(306_000))
+  const summary = () => screen.queryByRole('heading', { name: 'Round summary' })
+
+  it('sums up a finished drill and counts it once', async () => {
+    vi.useFakeTimers()
+    render(<App />, { wrapper: StrictMode })
+    fireEvent.click(start())
+    expect(summary()).toBeNull()
+    for (let i = 0; i < 1200 && !button('Timer stuck? Fix'); i++) pass(250)
+    pass(300)
+    fireEvent.click(button('Timer stuck? Fix')!)
+    await finish()
+    expect(summary()).toBeTruthy()
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      expect.stringMatching(/^Baits clicked: 1 of [1-9]$/),
+      expect.stringMatching(/^Dewdrops caught: 0 of [1-9]$/),
+      'Resilience: 80',
+      'Day streak: 1. Best: 1.',
+    ])
+    expect(screen.getByText("What's your next real action?")).toBeTruthy()
+    expect((await loadStreak()).totalSessions).toBe(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Back to start' }))
+    expect(screen.getByText('Day streak: 1. Best: 1.')).toBeTruthy()
+  })
+
+  it('counts neither a quit drill nor an abandoned one', async () => {
+    vi.useFakeTimers()
+    const view = render(<App />)
+    fireEvent.click(start())
+    await act(() => vi.advanceTimersByTimeAsync(60_000))
+    fireEvent.click(screen.getByRole('button', { name: 'Quit' }))
+    view.unmount()
+    render(<App saved={savedDrill(120_000)} />)
+    expect(status()).toContain('abandoned')
+    expect(await loadStreak()).toEqual(NO_STREAK)
+  })
+
+  it('shows a saved streak on the start screen, and 0 once it has lapsed', () => {
+    const daysAgo = (days: number) => recordDrill(NO_STREAK, Date.now() - days * 86_400_000)
+    const view = render(<App streak={daysAgo(0)} />)
+    expect(screen.getByText('Day streak: 1. Best: 1.')).toBeTruthy()
+    view.unmount()
+    render(<App streak={daysAgo(3)} />)
+    expect(screen.getByText('Day streak: 0. Best: 1.')).toBeTruthy()
   })
 
   it('quits from the warm-up', () => {

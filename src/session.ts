@@ -182,14 +182,17 @@ export function activeDewdrop(session: GameSession, now = session.lastSeenAt) {
   return cue?.kind === 'dewdrop' && !session.caught.includes(cue.at) ? cue : undefined
 }
 
+export const dewdropCount = ({ seed, durationMs }: GameSession) =>
+  schedule(seed, durationMs).filter((cue) => cue.kind === 'dewdrop').length
+
 // Why a drill would end without a bloom, or null if nothing stands in the way.
-export function missedBloom({ seed, durationMs, resilience, baits, caught }: GameSession) {
+export function missedBloom(session: GameSession) {
+  const { resilience, baits, caught } = session
   if (resilience <= 0) return 'your resilience ran out'
   if (baits.some((bait) => bait.kind === 'earlyHarvest' && bait.outcome === 'clicked'))
     return 'the bloom was collected early'
-  const drops = schedule(seed, durationMs).filter((cue) => cue.kind === 'dewdrop').length
   // 60% of every scheduled dewdrop, so looking away cannot win.
-  return caught.length * 5 < drops * 3 ? 'too many dewdrops got away' : null
+  return caught.length * 5 < dewdropCount(session) * 3 ? 'too many dewdrops got away' : null
 }
 
 export const remainingMs = ({ endsAt, lastSeenAt, durationMs }: GameSession) =>

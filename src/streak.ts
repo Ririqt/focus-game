@@ -28,6 +28,9 @@ export function shownStreak({ current, lastCompletedDay }: DailyStreak, now: num
   return lastCompletedDay !== null && lastCompletedDay >= localDay(yesterday) ? current : 0
 }
 
+export const streakLine = (streak: DailyStreak, now = Date.now()) =>
+  `Day streak: ${shownStreak(streak, now)}. Best: ${streak.best}.`
+
 export function recordDrill(streak: DailyStreak, at: number): DailyStreak {
   const day = localDay(new Date(at))
   const last = streak.lastCompletedDay

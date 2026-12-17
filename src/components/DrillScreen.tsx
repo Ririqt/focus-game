@@ -10,15 +10,18 @@ import {
   type GameSession,
   type SessionAction,
 } from '../session'
+import type { DailyStreak } from '../streak'
 import { Plant } from './Plant'
+import { RoundSummary } from './RoundSummary'
 
 interface DrillScreenProps {
   session: GameSession
+  streak: DailyStreak
   dispatch: Dispatch<SessionAction>
   onQuit: () => void
 }
 
-export function DrillScreen({ session, dispatch, onQuit }: DrillScreenProps) {
+export function DrillScreen({ session, streak, dispatch, onQuit }: DrillScreenProps) {
   const timer = useRef<HTMLDivElement>(null)
 
   // The Start button is gone by now, so move keyboard focus to the countdown.
@@ -86,7 +89,8 @@ export function DrillScreen({ session, dispatch, onQuit }: DrillScreenProps) {
       </p>
 
       {/* A fixed slot, so Quit never moves under a finger when a bait appears. */}
-      <div className="flex h-12 items-center">
+      {completed && <RoundSummary session={session} streak={streak} />}
+      <div className={completed ? 'hidden' : 'flex h-12 items-center'}>
         {offer && (
           // Keyed, so a new button never inherits focus and a held Enter cannot click it.
           <button

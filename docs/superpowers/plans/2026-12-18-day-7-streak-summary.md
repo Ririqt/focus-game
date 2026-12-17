@@ -54,14 +54,14 @@
 
 ### Task 2: Round summary and streak on screen
 
-**Files:** Create `src/components/RoundSummary.tsx`, `src/components/RoundSummary.test.tsx`. Modify `src/session.ts`, `src/components/DrillScreen.tsx`, `src/components/IdleScreen.tsx`, `src/App.tsx`, `src/main.tsx`, `src/App.test.tsx`, `README.md`
+**Files:** Create `src/components/RoundSummary.tsx`. Modify `src/streak.ts`, `src/session.ts`, `src/components/DrillScreen.tsx`, `src/components/IdleScreen.tsx`, `src/App.tsx`, `src/main.tsx`, `src/App.test.tsx`, `README.md`
 
 **Interfaces:**
 - Consumes: everything Task 1 produces.
 - Produces: `dewdropCount(session): number`, `RoundSummary({ session, streak })`, `App({ saved, muted, streak })`.
 
 - [ ] **Step 1: Write the failing tests:** the summary lists baits clicked of shown, dewdrops caught of scheduled, resilience and streak, and asks the question; a completed drill is counted once under StrictMode; quit and abandoned drills are not counted; the start screen shows a saved streak, and 0 for a lapsed one.
-- [ ] **Step 2:** `npx vitest run src/App.test.tsx src/components/RoundSummary.test.tsx`. Expected: the new tests FAIL.
+- [ ] **Step 2:** `npx vitest run src/App.test.tsx`. Expected: the new tests FAIL.
 - [ ] **Step 3:** Implement. The summary has a heading, not a second `role="status"`.
 - [ ] **Step 4:** `npm test && npm run lint && npm run build`. Expected: all pass.
 - [ ] **Step 5:** Update the README, commit `feat: show a round summary and the streak`, check in the browser, push.

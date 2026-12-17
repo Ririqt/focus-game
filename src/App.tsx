@@ -10,14 +10,16 @@ import {
   type GameSession,
 } from './session'
 import { createSound } from './sound'
-import { saveMuted, saveSession } from './storage'
+import { countDrill, saveMuted, saveSession } from './storage'
+import { NO_STREAK, streakLine } from './streak'
 
-type AppProps = { saved?: GameSession | null; muted?: boolean }
+type AppProps = { saved?: GameSession | null; muted?: boolean; streak?: typeof NO_STREAK }
 
-function App({ saved, muted: savedMuted = false }: AppProps) {
+function App({ saved, muted: savedMuted = false, streak: savedStreak = NO_STREAK }: AppProps) {
   const [session, dispatch] = useReducer(sessionReducer, saved ?? IDLE_SESSION)
   const [returned, setReturned] = useState(false)
   const [muted, setMuted] = useState(savedMuted)
+  const [streak, setStreak] = useState(savedStreak)
   const [sound] = useState(createSound)
   const running = isRunning(session.phase)
   const abandoned = session === ABANDONED_SESSION
@@ -65,6 +67,11 @@ function App({ saved, muted: savedMuted = false }: AppProps) {
     if (session.phase === 'completed') sound.chime()
   }, [session.phase, sound])
 
+  // A completed drill is never saved, so a reload cannot count it twice.
+  useEffect(() => {
+    if (session.phase === 'completed') void countDrill(session.endsAt!).then(setStreak)
+  }, [session.phase, session.endsAt])
+
   function start(minutes: DrillMinutes) {
     // Browsers only let audio begin inside a click, so this cannot wait for an effect.
     sound.unlock()
@@ -88,10 +95,11 @@ function App({ saved, muted: savedMuted = false }: AppProps) {
         <IdleScreen
           onStart={start}
           focusStart={returned || abandoned}
+          streak={streak.totalSessions ? streakLine(streak) : undefined}
           note={abandoned ? 'Your last drill was abandoned: you were away too long.' : undefined}
         />
       ) : (
-        <DrillScreen session={session} dispatch={dispatch} onQuit={quit} />
+        <DrillScreen session={session} streak={streak} dispatch={dispatch} onQuit={quit} />
       )}
       {/* Last in the page, so Tab still reaches the drill controls first. */}
       <button

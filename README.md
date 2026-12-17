@@ -12,8 +12,9 @@ It is practice and friction, not treatment. "Bait Block" is a working name.
 - Leaving for more than 5 seconds costs resilience, and after 60 seconds the drill is abandoned.
 - A reload keeps a running drill.
 - Brown noise plays during the drill and a chime marks the end. Mute is in the top corner.
+- A finished drill shows a round summary, asks for your next real action and counts towards a daily streak.
 
-Streaks, round summaries, the extension and the work lock are not built yet. The [design spec](docs/superpowers/specs/2026-12-12-bait-block-design.md) has the day-by-day order.
+The extension and the work lock are not built yet. The [design spec](docs/superpowers/specs/2026-12-12-bait-block-design.md) has the day-by-day order.
 
 ## Run it
 
