@@ -88,8 +88,8 @@ export function DrillScreen({ session, streak, dispatch, onQuit }: DrillScreenPr
         {message}
       </p>
 
-      {/* A fixed slot, so Quit never moves under a finger when a bait appears. */}
       {completed && <RoundSummary session={session} streak={streak} />}
+      {/* A fixed slot, so Quit never moves under a finger when a bait appears. */}
       <div className={completed ? 'hidden' : 'flex h-12 items-center'}>
         {offer && (
           // Keyed, so a new button never inherits focus and a held Enter cannot click it.

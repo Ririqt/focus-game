@@ -11,9 +11,9 @@ import {
 } from './session'
 import { createSound } from './sound'
 import { countDrill, saveMuted, saveSession } from './storage'
-import { NO_STREAK, streakLine } from './streak'
+import { NO_STREAK, streakLine, type DailyStreak } from './streak'
 
-type AppProps = { saved?: GameSession | null; muted?: boolean; streak?: typeof NO_STREAK }
+type AppProps = { saved?: GameSession | null; muted?: boolean; streak?: DailyStreak }
 
 function App({ saved, muted: savedMuted = false, streak: savedStreak = NO_STREAK }: AppProps) {
   const [session, dispatch] = useReducer(sessionReducer, saved ?? IDLE_SESSION)
