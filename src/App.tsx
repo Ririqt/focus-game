@@ -2,24 +2,32 @@ import { useEffect, useReducer, useState } from 'react'
 import { DrillScreen } from './components/DrillScreen'
 import { IdleScreen } from './components/IdleScreen'
 import type { DrillMinutes } from './config'
+import { FIRST_CLIMB, type Climb } from './schedule'
 import {
   ABANDONED_SESSION,
+  climbAfter,
   IDLE_SESSION,
   isRunning,
   sessionReducer,
   type GameSession,
 } from './session'
 import { createSound } from './sound'
-import { countDrill, saveMuted, saveSession } from './storage'
+import { countDrill, saveClimb, saveMuted, saveSession } from './storage'
 import { NO_STREAK, streakLine, type DailyStreak } from './streak'
 
-type AppProps = { saved?: GameSession | null; muted?: boolean; streak?: DailyStreak }
+type AppProps = { saved?: GameSession | null; muted?: boolean; streak?: DailyStreak; climb?: Climb }
 
-function App({ saved, muted: savedMuted = false, streak: savedStreak = NO_STREAK }: AppProps) {
+function App({
+  saved,
+  muted: savedMuted = false,
+  streak: savedStreak = NO_STREAK,
+  climb: savedClimb = FIRST_CLIMB,
+}: AppProps) {
   const [session, dispatch] = useReducer(sessionReducer, saved ?? IDLE_SESSION)
   const [returned, setReturned] = useState(false)
   const [muted, setMuted] = useState(savedMuted)
   const [streak, setStreak] = useState(savedStreak)
+  const [climb, setClimb] = useState(savedClimb)
   const [sound] = useState(createSound)
   const running = isRunning(session.phase)
   const abandoned = session === ABANDONED_SESSION
@@ -72,6 +80,11 @@ function App({ saved, muted: savedMuted = false, streak: savedStreak = NO_STREAK
     if (session.phase === 'completed') void countDrill(session.endsAt!).then(setStreak)
   }, [session.phase, session.endsAt])
 
+  // Like the streak, the dewdrop level only moves when a drill is finished.
+  useEffect(() => {
+    if (session.phase === 'completed') void saveClimb(climbAfter(session))
+  }, [session])
+
   function start(minutes: DrillMinutes) {
     // Browsers only let audio begin inside a click, so this cannot wait for an effect.
     sound.unlock()
@@ -81,10 +94,13 @@ function App({ saved, muted: savedMuted = false, streak: savedStreak = NO_STREAK
       durationMs: minutes * 60_000,
       id: crypto.randomUUID(),
       seed: Math.floor(Math.random() * 2 ** 32),
+      climb,
     })
   }
 
   function quit() {
+    // "Back to start" is the only way from a finished drill to the next one.
+    if (session.phase === 'completed') setClimb(climbAfter(session))
     dispatch({ type: 'quit' })
     setReturned(true)
   }

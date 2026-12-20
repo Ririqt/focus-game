@@ -4,8 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { StrictMode } from 'react'
 import App from './App'
 import { APP_NAME } from './config'
+import { FIRST_CLIMB } from './schedule'
 import { IDLE_SESSION, sessionReducer } from './session'
-import { loadMuted, loadSession, loadStreak } from './storage'
+import { loadClimb, loadMuted, loadSession, loadStreak } from './storage'
 import { NO_STREAK, recordDrill } from './streak'
 
 const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name })
@@ -77,7 +78,7 @@ describe('drill countdown', () => {
 
   const button = (name: string) => screen.queryByRole('button', { name })
 
-  it('blooms when the dewdrops are caught and the baits left alone', () => {
+  it('blooms when the dewdrops are caught and the baits left alone, and climbs', async () => {
     vi.useFakeTimers()
     render(<App />)
     fireEvent.click(start())
@@ -88,6 +89,20 @@ describe('drill countdown', () => {
     }
     expect(status()).toBe('Drill complete. Your plant bloomed.')
     expect(plant()).toBe('Plant: bloom')
+    expect((await loadClimb()).length).toBeGreaterThan(2)
+    // The next drill starts higher: no dewdrop in its first 20 seconds.
+    fireEvent.click(button('Back to start')!)
+    fireEvent.click(start())
+    for (let second = 0; second < 26; second++, pass(1000)) expect(button('Catch dewdrop')).toBeNull()
+  })
+
+  it('starts a drill at the saved dewdrop level', () => {
+    vi.useFakeTimers()
+    render(<App climb={[[1, 20], [21, 46], [47, 70]]} />)
+    fireEvent.click(start())
+    for (let second = 0; second < 51; second++, pass(1000)) {
+      expect(button('Catch dewdrop')).toBeNull()
+    }
   })
 
   it('freezes the clock for a stalled timer, and "Fix" dims the plant until relit', () => {
@@ -130,8 +145,8 @@ describe('drill countdown', () => {
   // A drill saved `awayMs` ago, 10 seconds after it started.
   function savedDrill(awayMs: number) {
     const then = Date.now() - awayMs
-    const start = { type: 'start' as const, now: then - 10_000, durationMs: 300_000, id: 'a', seed: 7 }
-    const drill = sessionReducer(IDLE_SESSION, start)
+    const start = { type: 'start' as const, now: then - 10_000, durationMs: 300_000, id: 'a' }
+    const drill = sessionReducer(IDLE_SESSION, { ...start, seed: 7, climb: FIRST_CLIMB })
     return sessionReducer({ ...drill, lastSeenAt: then }, { type: 'tick', now: then })
   }
 
@@ -175,7 +190,7 @@ describe('drill countdown', () => {
     expect(summary()).toBeTruthy()
     expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       expect.stringMatching(/^Baits clicked: 1 of [1-9]$/),
-      expect.stringMatching(/^Dewdrops caught: 0 of [1-9]$/),
+      expect.stringMatching(/^Dewdrops caught: 0 of [1-9]\d*$/),
       'Resilience: 80',
       'Day streak: 1. Best: 1.',
     ])
@@ -195,6 +210,7 @@ describe('drill countdown', () => {
     render(<App saved={savedDrill(120_000)} />)
     expect(status()).toContain('abandoned')
     expect(await loadStreak()).toEqual(NO_STREAK)
+    expect(await loadClimb()).toEqual(FIRST_CLIMB)
   })
 
   it('shows a saved streak on the start screen, and 0 once it has lapsed', () => {

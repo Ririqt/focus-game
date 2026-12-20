@@ -1,9 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { schedule, type Cue } from './schedule'
+import { dewdrops, FIRST_CLIMB, schedule, type Cue } from './schedule'
 import {
   ABANDONED_SESSION,
   activeDewdrop,
+  climbAfter,
   formatClock,
   IDLE_SESSION,
   missedBloom,
@@ -15,7 +16,7 @@ import {
   type SessionAction,
 } from './session'
 
-const start: SessionAction = { type: 'start', now: 1000, durationMs: 300_000, id: 'a', seed: 7 }
+const start: SessionAction = { type: 'start', now: 1000, durationMs: 300_000, id: 'a', seed: 7, climb: FIRST_CLIMB }
 const warming = sessionReducer(IDLE_SESSION, start)
 // As if the page had been watched until now, so a jump in time is not an absence.
 const tick = (now: number, from = warming) =>
@@ -91,7 +92,14 @@ describe('growth', () => {
 const cues = schedule(7, 300_000)
 const cue = (kind: Cue['kind']) => cues.find((c) => c.kind === kind)!
 const on = (kind: Cue['kind'], offset = 0) => 6000 + cue(kind).at + offset
-const drops = cues.filter((c) => c.kind === 'dewdrop').map((c) => c.at)
+const [drop] = dewdrops(7, 300_000, FIRST_CLIMB, []).ats
+const onDrop = (offset = 0) => 6000 + drop + offset
+// Taps the first n dewdrops as they come, so each one is placed after the catch before it.
+function catching(n: number) {
+  const caught: number[] = []
+  while (caught.length < n) caught.push(dewdrops(7, 300_000, FIRST_CLIMB, caught).ats[caught.length])
+  return caught
+}
 const act = (from: typeof warming, type: 'bait' | 'catch', now: number) =>
   sessionReducer(from, { type, now })
 const recover = (from: typeof warming, now = on('stalledTimer', 2000)) =>
@@ -146,24 +154,38 @@ describe('baits', () => {
 
 describe('bloom', () => {
   it('counts a tapped dewdrop once, and only while it shows', () => {
-    const shown = tick(on('dewdrop'))
-    expect(activeDewdrop(shown)?.at).toBe(cue('dewdrop').at)
-    const caught = act(shown, 'catch', on('dewdrop', 100))
-    expect(caught.caught).toEqual([cue('dewdrop').at])
+    expect(drop).toBeLessThanOrEqual(20_000)
+    const shown = tick(onDrop())
+    expect(activeDewdrop(shown)?.at).toBe(drop)
+    const caught = act(shown, 'catch', onDrop(100))
+    expect(caught.caught).toEqual([drop])
     expect(activeDewdrop(caught)).toBeUndefined()
-    expect(act(caught, 'catch', on('dewdrop', 200))).toBe(caught)
-    expect(act(shown, 'catch', on('dewdrop', 8000))).toBe(shown)
+    expect(act(caught, 'catch', onDrop(200))).toBe(caught)
+    expect(act(shown, 'catch', onDrop(8000))).toBe(shown)
   })
 
-  it('needs 60% of the dewdrops, missed ones included', () => {
+  it('needs 60% of the dewdrops shown, missed ones included', () => {
     const done = tick(999_999)
-    const needed = Math.ceil((drops.length * 3) / 5)
-    expect(missedBloom({ ...done, caught: drops.slice(0, needed) })).toBeNull()
-    expect(missedBloom({ ...done, caught: drops.slice(0, needed - 1) })).toContain('dewdrops')
+    for (let n = 0; n < 8; n++) {
+      const caught = catching(n)
+      const shown = dewdrops(7, 300_000, FIRST_CLIMB, caught).ats.length
+      expect(missedBloom({ ...done, caught }) === null).toBe(n * 5 >= shown * 3)
+    }
+    // A level too high for any dewdrop to fit leaves nothing to miss.
+    expect(missedBloom({ ...done, climb: [[400, 500]] })).toBeNull()
+  })
+
+  it('leaves the level a step up for each catch and a step down for each miss', () => {
+    const done = tick(999_999)
+    expect(climbAfter(done)).toEqual(FIRST_CLIMB)
+    const caught = catching(3)
+    const misses = dewdrops(7, 300_000, FIRST_CLIMB, caught).ats.length - 3
+    expect(misses).toBeGreaterThan(0)
+    expect(climbAfter({ ...done, caught })).toHaveLength(Math.max(1, 4 - misses))
   })
 
   it('is lost to the early harvest or to zero resilience', () => {
-    const full = { ...tick(on('earlyHarvest')), caught: drops }
+    const full = { ...tick(on('earlyHarvest')), caught: catching(6) }
     expect(missedBloom(full)).toBeNull()
     expect(missedBloom(act(full, 'bait', on('earlyHarvest', 500)))).toContain('early')
     expect(missedBloom({ ...full, resilience: 0 })).toContain('resilience')

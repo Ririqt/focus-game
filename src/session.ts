@@ -1,5 +1,5 @@
 import { GRACE_MS, LONG_GAP_MS, WARMUP_MS } from './config'
-import { CUE_MS, schedule } from './schedule'
+import { CUE_MS, dewdrops, FIRST_CLIMB, schedule, type Climb } from './schedule'
 
 // Types from the design spec, section 6.
 export type Phase = 'idle' | 'warming' | 'focused' | 'baiting' | 'interrupted' | 'completed'
@@ -30,10 +30,11 @@ export interface GameSession {
   baits: BaitEvent[]
   seed: number
   caught: number[] // the `at` of each dewdrop tapped
+  climb: Climb // the dewdrop level this drill started at
 }
 
 export type SessionAction =
-  | { type: 'start'; now: number; durationMs: number; id: string; seed: number }
+  | { type: 'start'; now: number; durationMs: number; id: string; seed: number; climb: Climb }
   | { type: 'tick'; now: number }
   | { type: 'bait' | 'catch' | 'recover'; now: number }
   | { type: 'quit' }
@@ -52,6 +53,7 @@ export const IDLE_SESSION: GameSession = {
   baits: [],
   seed: 0,
   caught: [],
+  climb: FIRST_CLIMB,
 }
 
 // An idle session the start screen can tell apart, so it can say what happened.
@@ -84,11 +86,12 @@ export function sessionReducer(session: GameSession, action: SessionAction): Gam
   switch (action.type) {
     case 'start': {
       if (session.phase !== 'idle') return session
-      const { now, durationMs, id, seed } = action
+      const { now, durationMs, id, seed, climb } = action
       return {
         ...IDLE_SESSION,
         id,
         seed,
+        climb,
         durationMs,
         phase: 'warming',
         startedAt: now,
@@ -115,7 +118,7 @@ export function sessionReducer(session: GameSession, action: SessionAction): Gam
       // Only a cue that is still open shows, so a sleeping tab gets no late baits.
       const cue = cueAt(current, elapsed)
       const id = String(cue?.at)
-      if (!done && phase !== 'interrupted' && cue && cue.kind !== 'dewdrop') {
+      if (!done && phase !== 'interrupted' && cue) {
         const expiresAt = now + cue.at + CUE_MS - elapsed
         if (!baits.some((bait) => bait.id === id))
           baits = [...baits, { id, kind: cue.kind, shownAt: now, expiresAt, outcome: 'pending' }]
@@ -177,13 +180,19 @@ const cueAt = ({ seed, durationMs }: GameSession, elapsed: number) =>
 export const pendingBait = ({ baits }: GameSession) =>
   baits.find((bait) => bait.outcome === 'pending')
 
+// Dewdrops still to come are placed as if the one showing were missed; a catch moves them.
+const dewdropsOf = ({ seed, durationMs, climb, caught }: GameSession) =>
+  dewdrops(seed, durationMs, climb, caught)
+
 export function activeDewdrop(session: GameSession, now = session.lastSeenAt) {
-  const cue = cueAt(session, focusedMs(session, now))
-  return cue?.kind === 'dewdrop' && !session.caught.includes(cue.at) ? cue : undefined
+  const elapsed = focusedMs(session, now)
+  const at = dewdropsOf(session).ats.find((at) => at <= elapsed && elapsed < at + CUE_MS)
+  return at === undefined || session.caught.includes(at) ? undefined : { at }
 }
 
-export const dewdropCount = ({ seed, durationMs }: GameSession) =>
-  schedule(seed, durationMs).filter((cue) => cue.kind === 'dewdrop').length
+// Only read once a drill is over, when every dewdrop placed has been shown.
+export const dewdropCount = (session: GameSession) => dewdropsOf(session).ats.length
+export const climbAfter = (session: GameSession) => dewdropsOf(session).climb
 
 // Why a drill would end without a bloom, or null if nothing stands in the way.
 export function missedBloom(session: GameSession) {
@@ -191,7 +200,7 @@ export function missedBloom(session: GameSession) {
   if (resilience <= 0) return 'your resilience ran out'
   if (baits.some((bait) => bait.kind === 'earlyHarvest' && bait.outcome === 'clicked'))
     return 'the bloom was collected early'
-  // 60% of every scheduled dewdrop, so looking away cannot win.
+  // 60% of every dewdrop shown, so looking away cannot win. With none shown, none was missed.
   return caught.length * 5 < dewdropCount(session) * 3 ? 'too many dewdrops got away' : null
 }
 

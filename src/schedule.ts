@@ -4,7 +4,7 @@ const GAP_MAX = 75_000
 
 export interface Cue {
   at: number // focused milliseconds since the warm-up ended
-  kind: 'dewdrop' | 'earlyHarvest' | 'stalledTimer'
+  kind: 'earlyHarvest' | 'stalledTimer'
 }
 
 // A small seeded generator (mulberry32), so one session always plays out the same way.
@@ -28,11 +28,42 @@ export function schedule(seed: number, durationMs: number): Cue[] {
   for (let t = harvest; t > GAP_MAX; times.unshift(t)) t -= gap(Math.min(GAP_MAX, t - GAP_MIN))
   for (let t = harvest + gap(); t <= durationMs - CUE_MS; t += gap()) times.push(t)
 
-  // Each pair holds one dewdrop and one bait, in random order.
+  // Each pair once held one dewdrop and one bait, in random order. The dewdrop slots now
+  // stay empty, so a seed keeps the bait times it always had.
   let dewFirst = true
-  const cues = times.map((at, i): Cue => {
+  const cues = times.flatMap((at, i): Cue[] => {
     if (i % 2 === 0) dewFirst = next() < 0.5
-    return { at, kind: (i % 2 === 0) === dewFirst ? 'dewdrop' : 'stalledTimer' }
+    return (i % 2 === 0) === dewFirst ? [] : [{ at, kind: 'stalledTimer' }]
   })
   return [...cues, { at: harvest, kind: 'earlyHarvest' as const }].sort((a, b) => a.at - b.at)
+}
+
+// The dewdrop level: a stack of wait ranges in whole seconds, lowest step first.
+// See docs/superpowers/specs/2026-12-18-dewdrop-climb-design.md.
+export type Climb = [number, number][]
+export const FIRST_CLIMB: Climb = [[1, 20]]
+
+// A catch adds a range from the last wait, 10 s wider than the one before, and only above
+// its top. A miss goes back to the range below; the first range is the floor.
+export function climbStep(climb: Climb, wait: number, caught: boolean): Climb {
+  if (!caught) return climb.length > 1 ? climb.slice(0, -1) : climb
+  return [...climb, [climb.at(-1)![1] + 1, wait + 10 * climb.length + 20]]
+}
+
+// Each wait starts when the last dewdrop leaves, and depends only on dewdrops already gone,
+// so the seed and the catches replay a drill. Returns the times and the level left behind.
+export function dewdrops(seed: number, durationMs: number, climb: Climb, caught: number[]) {
+  const next = random(seed ^ 0xd3d0)
+  const baits = schedule(seed, durationMs)
+  const ats: number[] = []
+  for (let after = 0; ; after = ats.at(-1)! + CUE_MS) {
+    const [low, high] = climb.at(-1)!
+    const wait = low + Math.floor(next() * (high - low + 1))
+    // One cue at a time: wait for a bait that would share the screen. Baits are 20 s apart.
+    const bait = baits.find((cue) => Math.abs(cue.at - (after + wait * 1000)) < CUE_MS)
+    const at = bait ? bait.at + CUE_MS : after + wait * 1000
+    if (at + CUE_MS > durationMs) return { ats, climb }
+    ats.push(at)
+    climb = climbStep(climb, wait, caught.includes(at))
+  }
 }
