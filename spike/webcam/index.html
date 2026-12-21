@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Webcam test (throwaway)</title>
+    <style>
+      body { font: 15px/1.4 system-ui, sans-serif; background: #111; color: #eee; margin: 0; padding: 20px; }
+      main { display: grid; grid-template-columns: minmax(0, 480px) 1fr; gap: 24px; max-width: 1000px; }
+      video { width: 100%; transform: scaleX(-1); background: #000; border-radius: 8px; }
+      #state { font-size: 40px; font-weight: 700; margin: 0 0 4px; }
+      .looking { color: #6c6; } .away { color: #e94; } .no-face { color: #e55; }
+      table { border-collapse: collapse; margin: 12px 0; } td { padding: 3px 10px 3px 0; }
+      .tripped { color: #e94; font-weight: 700; }
+      input { width: 64px; background: #222; color: #eee; border: 1px solid #444; padding: 2px 4px; }
+      button { padding: 6px 14px; margin-right: 6px; }
+      #message { color: #e94; min-height: 1.4em; }
+      small { color: #999; }
+    </style>
+  </head>
+  <body>
+    <h1>Webcam test</h1>
+    <p><small>Throwaway test. Frames are processed in this page only and are never saved or sent.</small></p>
+    <p>
+      <button id="start" disabled>Start camera</button><button id="stop" disabled>Stop</button
+      ><button id="reset">Reset tally</button> <span id="status">Loading model…</span>
+    </p>
+    <p id="message"></p>
+    <main>
+      <video id="video" playsinline muted></video>
+      <section>
+        <p id="state">–</p>
+        <p id="timer">&nbsp;</p>
+        <table>
+          <tr><td></td><td>value</td><td>away above</td></tr>
+          <tr><td>Head yaw (°)</td><td id="v-yaw">–</td><td><input id="t-yaw" type="number" step="1" /></td></tr>
+          <tr><td>Head pitch (°)</td><td id="v-pitch">–</td><td><input id="t-pitch" type="number" step="1" /></td></tr>
+          <tr><td>Eyes aside (0-1)</td><td id="v-side">–</td><td><input id="t-side" type="number" step="0.05" /></td></tr>
+          <tr><td>Eyes down (0-1)</td><td id="v-down">–</td><td><input id="t-down" type="number" step="0.05" /></td></tr>
+          <tr><td>Look-away rule (s)</td><td></td><td><input id="t-rule" type="number" step="0.5" value="5" /></td></tr>
+        </table>
+        <p id="tally">–</p>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
