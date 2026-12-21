@@ -30,7 +30,9 @@ Planned for Dec 20 and run on Dec 21. The schedule is still one day behind.
   - It shows head yaw and pitch and eye side and down next to each other, so eyes-only glances can be seen.
   - Inputs set the thresholds and the rule, and Reset clears the tally.
   - The tally shows % looking, the away count and fps.
-- [ ] **3. The owner runs the checklist** (about 30 s each, press Reset between, and write down % looking and the away count)
+- [x] **3. The owner runs the checklist** (about 30 s each, press Reset between, and write down % looking and the away count)
+
+**Result (2026-12-21):** the owner ran the page in Chrome and judged detection good enough with the default thresholds (yaw 25°, pitch 20°, eyes aside 0.5, eyes down 0.55). No numbers were recorded for each scenario, so the table below is still blank. The camera failed at first in the app's browser pane, which blocks cameras, and while Windows did not see the webcam.
 
 | Scenario | Should read | % looking | Aways | Notes |
 |---|---|---|---|---|
@@ -53,4 +55,4 @@ Planned for Dec 20 and run on Dec 21. The schedule is still one day behind.
 ## Verified here, and not
 
 - Checked: the logic tests, and that the page loads and the model loads in the app's browser pane without errors.
-- Not checked: any of it with a real face. Camera access was not granted in the pane, so the owner runs the checklist.
+- Checked by the owner in Chrome with a real face: judged good enough. There are no recorded numbers for each scenario, so the "good enough" bar above was not measured.
