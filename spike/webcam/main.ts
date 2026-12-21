@@ -50,6 +50,23 @@ async function load() {
   $<HTMLButtonElement>('start').disabled = false
 }
 
+const CAMERA_ERRORS: Record<string, string> = {
+  NotAllowedError: 'Camera access was denied. Allow it in the address bar, and in Windows Settings > Privacy > Camera.',
+  NotFoundError: 'No camera found. Plug one in and press Start again.',
+  NotReadableError:
+    'The camera would not open. Windows may not see it (replug it and check Device Manager), or another app (Zoom, Teams, Discord, the Camera app, another tab) is using it.',
+}
+
+// Some drivers refuse a set size, so fall back to whatever the camera gives.
+async function openCamera(): Promise<MediaStream> {
+  try {
+    return await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false })
+  } catch (e) {
+    if (!['NotReadableError', 'OverconstrainedError'].includes((e as DOMException).name)) throw e
+    return navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+  }
+}
+
 async function start() {
   show('message', '')
   if (!navigator.mediaDevices?.getUserMedia) {
@@ -57,10 +74,10 @@ async function start() {
     return
   }
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false })
+    stream = await openCamera()
   } catch (e) {
     const name = (e as DOMException).name
-    show('message', name === 'NotAllowedError' ? 'Camera access was denied.' : name === 'NotFoundError' ? 'No camera found.' : `Camera failed: ${name}`)
+    show('message', CAMERA_ERRORS[name] ?? `Camera failed: ${name}`)
     return
   }
   video.srcObject = stream
