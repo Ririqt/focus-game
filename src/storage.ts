@@ -4,6 +4,7 @@ import { NO_STREAK, recordDrill, type DailyStreak } from './streak'
 
 const KEY = 'bait-block:session'
 const MUTE_KEY = 'bait-block:muted'
+const EYE_KEY = 'bait-block:eye-check'
 const STREAK_KEY = 'bait-block:streak'
 const CLIMB_KEY = 'bait-block:climb'
 const RUNNING: Phase[] = ['warming', 'focused', 'baiting', 'interrupted']
@@ -34,21 +35,26 @@ export async function loadSession(): Promise<GameSession | null> {
   }
 }
 
-export async function saveMuted(muted: boolean) {
+async function saveFlag(key: string, on: boolean) {
   try {
-    localStorage.setItem(MUTE_KEY, String(muted))
+    localStorage.setItem(key, String(on))
   } catch {
     // The setting just will not survive a reload.
   }
 }
 
-export async function loadMuted() {
+async function loadFlag(key: string) {
   try {
-    return localStorage.getItem(MUTE_KEY) === 'true'
+    return localStorage.getItem(key) === 'true'
   } catch {
     return false
   }
 }
+
+export const saveMuted = (muted: boolean) => saveFlag(MUTE_KEY, muted)
+export const loadMuted = () => loadFlag(MUTE_KEY)
+export const saveEyeCheck = (on: boolean) => saveFlag(EYE_KEY, on)
+export const loadEyeCheck = () => loadFlag(EYE_KEY)
 
 export async function loadStreak(): Promise<DailyStreak> {
   try {

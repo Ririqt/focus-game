@@ -14,14 +14,17 @@ import {
 import { createSound } from './sound'
 import { countDrill, saveClimb, saveMuted, saveSession } from './storage'
 import { NO_STREAK, streakLine, type DailyStreak } from './streak'
+import { useEyeCheck } from './useEyeCheck'
 
-type AppProps = { saved?: GameSession | null; muted?: boolean; streak?: DailyStreak; climb?: Climb }
+type Saved = { saved?: GameSession | null; muted?: boolean; streak?: DailyStreak; climb?: Climb }
+type AppProps = Saved & { eyeCheck?: boolean }
 
 function App({
   saved,
   muted: savedMuted = false,
   streak: savedStreak = NO_STREAK,
   climb: savedClimb = FIRST_CLIMB,
+  eyeCheck: savedEyeCheck = false,
 }: AppProps) {
   const [session, dispatch] = useReducer(sessionReducer, saved ?? IDLE_SESSION)
   const [returned, setReturned] = useState(false)
@@ -30,6 +33,7 @@ function App({
   const [climb, setClimb] = useState(savedClimb)
   const [sound] = useState(createSound)
   const running = isRunning(session.phase)
+  const eyes = useEyeCheck(savedEyeCheck)
   const abandoned = session === ABANDONED_SESSION
 
   // Every change is saved, so a reload finds a drill that was seen a moment ago.
@@ -110,6 +114,7 @@ function App({
       {session.phase === 'idle' ? (
         <IdleScreen
           onStart={start}
+          eyes={eyes}
           focusStart={returned || abandoned}
           streak={streak.totalSessions ? streakLine(streak) : undefined}
           note={abandoned ? 'Your last drill was abandoned: you were away too long.' : undefined}

@@ -3,12 +3,13 @@ import { APP_NAME, DEFAULT_MINUTES, DRILL_MINUTES, type DrillMinutes } from '../
 
 interface IdleScreenProps {
   onStart: (minutes: DrillMinutes) => void
+  eyes: { on: boolean; toggle: () => void; text: string | false }
   focusStart?: boolean
   note?: string
   streak?: string
 }
 
-export function IdleScreen({ onStart, focusStart, note, streak }: IdleScreenProps) {
+export function IdleScreen({ onStart, eyes, focusStart, note, streak }: IdleScreenProps) {
   const [minutes, setMinutes] = useState<DrillMinutes>(DEFAULT_MINUTES)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -49,6 +50,21 @@ export function IdleScreen({ onStart, focusStart, note, streak }: IdleScreenProp
           ))}
         </div>
       </fieldset>
+
+      <div className="text-center">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={eyes.on}
+          onClick={eyes.toggle}
+          className="rounded-full border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:border-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 aria-checked:border-slate-300 aria-checked:bg-slate-300 aria-checked:text-slate-950"
+        >
+          Eye check
+        </button>
+        <p aria-live="polite" className="mt-3 text-sm text-slate-400">
+          {eyes.text || 'Coming soon: looking away counts as leaving. No video is saved or sent.'}
+        </p>
+      </div>
 
       <button
         type="submit"
