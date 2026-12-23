@@ -20,9 +20,13 @@ it('loads the model once, from the game itself, and falls back to the CPU', asyn
 
 it('gives a plain reason when the model fails, and can try again', async () => {
   create.mockRejectedValueOnce(new Error()).mockRejectedValueOnce(new Error())
-  const { loadModel, problemWith } = await import('./eyes')
+  const { dropModel, loadModel, problemWith } = await import('./eyes')
   expect(await loadModel().catch(problemWith)).toContain('face model did not load')
   expect(await loadModel()).toBe('model')
+  // One that breaks later is replaced too.
+  dropModel()
+  create.mockResolvedValue('new model')
+  expect(await loadModel()).toBe('new model')
 })
 
 it('lets the page talk only to the game, so the library cannot report to Google', () => {

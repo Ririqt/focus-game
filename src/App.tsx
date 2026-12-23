@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useState } from 'react'
 import { DrillScreen } from './components/DrillScreen'
+import { EyeDot } from './components/EyeDot'
 import { IdleScreen } from './components/IdleScreen'
 import type { DrillMinutes } from './config'
 import { FIRST_CLIMB, type Climb } from './schedule'
@@ -33,7 +34,7 @@ function App({
   const [climb, setClimb] = useState(savedClimb)
   const [sound] = useState(createSound)
   const running = isRunning(session.phase)
-  const eyes = useEyeCheck(savedEyeCheck)
+  const eyes = useEyeCheck(savedEyeCheck, running)
   const abandoned = session === ABANDONED_SESSION
 
   // Every change is saved, so a reload finds a drill that was seen a moment ago.
@@ -122,6 +123,7 @@ function App({
       ) : (
         <DrillScreen session={session} streak={streak} dispatch={dispatch} onQuit={quit} />
       )}
+      {running && <EyeDot awaySince={eyes.awaySince} problem={eyes.problem} />}
       {/* Last in the page, so Tab still reaches the drill controls first. */}
       <button
         type="button"

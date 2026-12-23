@@ -1,17 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { closeCamera, loadModel, openCamera, problemWith } from './eyes'
 import { saveEyeCheck } from './storage'
+import { watchEyes } from './watchEyes'
 
-export function useEyeCheck(saved: boolean) {
+export function useEyeCheck(saved: boolean, running: boolean) {
   const [on, setOn] = useState(saved)
   const [asking, setAsking] = useState(false)
   const [ready, setReady] = useState(false)
   const [problem, setProblem] = useState('')
+  // When the look-away began, null while looking, undefined while nothing is watching.
+  const [awaySince, setAwaySince] = useState<number | null>()
   const attempt = useRef(0)
 
   useEffect(() => void saveEyeCheck(on), [on])
 
-  // For now only the model is made ready. The camera opens with the drill once it is read.
+  // The model is made ready between drills, and tried again after each one.
   useEffect(() => {
     if (!on) return
     let current = true
@@ -20,7 +23,26 @@ export function useEyeCheck(saved: boolean) {
       (error) => current && setProblem(problemWith(error)),
     )
     return () => void (current = false)
-  }, [on])
+  }, [on, running])
+
+  // The camera is open for as long as the drill runs. If it fails, the drill goes on.
+  useEffect(() => {
+    if (!on || !running) return
+    const stop = watchEyes(
+      (looking) => {
+        setProblem('')
+        setAwaySince((since) => (looking ? null : (since ?? Date.now())))
+      },
+      (error) => {
+        setAwaySince(undefined)
+        setProblem(problemWith(error))
+      },
+    )
+    return () => {
+      stop()
+      setAwaySince(undefined)
+    }
+  }, [on, running])
 
   async function toggle() {
     const mine = ++attempt.current
@@ -37,5 +59,5 @@ export function useEyeCheck(saved: boolean) {
   }
 
   const state = on && (ready ? 'Eye check ready.' : 'Getting eye check ready.')
-  return { on: on || asking, toggle, text: asking ? 'Allow the camera to use eye check.' : problem || state }
+  return { on: on || asking, toggle, problem, awaySince, text: asking ? 'Allow the camera to use eye check.' : problem || state }
 }

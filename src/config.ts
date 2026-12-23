@@ -9,3 +9,5 @@ export const WARMUP_MS = 5000
 export const GRACE_MS = 5000
 // Away this long and the drill is abandoned. The spec gives no number; change it freely.
 export const LONG_GAP_MS = 60_000
+// Past any of these is looking away: head angles in degrees, eye scores from 0 to 1.
+export const AWAY = { yaw: 25, pitch: 20, aside: 0.5, down: 0.55 }

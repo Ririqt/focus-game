@@ -9,6 +9,8 @@ const PROBLEMS: Record<string, string> = {
   NotAllowedError: 'the camera was not allowed. Allow it in the address bar and try again.',
   NotFoundError: 'no camera was found.',
   NotReadableError: 'the camera would not open. Another app may be using it.',
+  CameraStopped: 'the camera stopped.',
+  ModelStopped: 'the face model stopped.',
   ModelFailed: 'the face model did not load.',
 }
 
@@ -54,4 +56,10 @@ export function loadModel() {
     throw Object.assign(new Error('Face model', { cause }), { name: 'ModelFailed' })
   })
   return model
+}
+
+// A model that has thrown once keeps throwing, so the next load makes a new one.
+export function dropModel() {
+  model?.then((broken) => broken.close()).catch(() => {})
+  model = undefined
 }

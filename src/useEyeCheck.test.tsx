@@ -2,26 +2,47 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from './App'
-import { loadModel } from './eyes'
+import { dropModel, loadModel } from './eyes'
+import { FIRST_CLIMB } from './schedule'
+import { IDLE_SESSION, sessionReducer } from './session'
 import { loadEyeCheck } from './storage'
 
-vi.mock('./eyes', async (real) => ({ ...(await real<typeof import('./eyes')>()), loadModel: vi.fn() }))
+vi.mock('./eyes', async (real) => ({ ...(await real<typeof import('./eyes')>()), loadModel: vi.fn(), dropModel: vi.fn() }))
 
 let tracks: (EventTarget & { live: boolean })[]
 const getUserMedia = vi.fn()
+const detectForVideo = vi.fn()
+const play = vi.fn()
 const giveCamera = async () => {
   const track = Object.assign(new EventTarget(), { live: true, stop: () => (track.live = false) })
   tracks.push(track)
   return { getTracks: () => [track] }
 }
 
+const LOOKING = {
+  facialTransformationMatrixes: [{ data: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }],
+  faceBlendshapes: [{ categories: [] }],
+}
+const NO_FACE = { facialTransformationMatrixes: [], faceBlendshapes: [] }
+
 beforeEach(() => {
   tracks = []
   getUserMedia.mockReset().mockImplementation(giveCamera)
-  vi.mocked(loadModel).mockReset().mockResolvedValue({} as never)
+  vi.mocked(loadModel).mockReset().mockResolvedValue({ detectForVideo } as never)
+  vi.mocked(dropModel).mockReset()
+  detectForVideo.mockReset().mockReturnValue(LOOKING)
+  // jsdom plays no video. This one has a new frame at every look.
+  let frame = 0
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(play.mockReset().mockResolvedValue(undefined))
+  vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'get').mockImplementation(() => ++frame)
   vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } })
 })
-afterEach(() => void vi.unstubAllGlobals())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  Reflect.deleteProperty(document, 'hidden')
+})
 
 const pass = () => act(() => new Promise((done) => setTimeout(done)))
 const eyeCheck = () => screen.getByRole('switch', { name: 'Eye check' })
@@ -75,9 +96,79 @@ it('remembered, it loads the model again but leaves the camera alone', async () 
   expect(getUserMedia).not.toHaveBeenCalled()
 })
 
-it('says so when the model does not load', async () => {
-  vi.mocked(loadModel).mockRejectedValue({ name: 'ModelFailed' })
+it('says so when the model does not load, and is ready once a drill has loaded it', async () => {
+  vi.mocked(loadModel).mockRejectedValueOnce({ name: 'ModelFailed' })
   render(<App eyeCheck />)
   await pass()
   expect(screen.getByText(/face model did not load/)).toBeTruthy()
+  vi.useFakeTimers()
+  await click('Start')
+  await click('Quit')
+  expect(screen.getByText('Eye check ready.')).toBeTruthy()
+})
+
+const live = () => tracks.filter((track) => track.live).length
+const dot = () => screen.queryByLabelText(/^Eye check: /)?.getAttribute('aria-label')
+const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+const click = async (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name }))
+  await later(200)
+}
+
+it('keeps one camera open for each drill, and closes it on Quit and at the end', async () => {
+  vi.useFakeTimers()
+  render(<App eyeCheck />, { wrapper: StrictMode })
+  for (const end of [() => click('Quit'), () => later(306_000)]) {
+    await click('Start')
+    expect(live()).toBe(1)
+    expect(dot()).toBe('Eye check: looking')
+    await end()
+    expect(live()).toBe(0)
+    expect(dot()).toBeUndefined()
+  }
+})
+
+it('fills the dot on looking away, in a restored drill too, and clears it in a hidden tab', async () => {
+  vi.useFakeTimers()
+  const start = { type: 'start' as const, now: Date.now(), durationMs: 300_000, id: 'a', seed: 7, climb: FIRST_CLIMB }
+  render(<App eyeCheck saved={sessionReducer(IDLE_SESSION, start)} />)
+  detectForVideo.mockReturnValue(NO_FACE)
+  await later(200)
+  expect(dot()).toBe('Eye check: looking away')
+  Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+  act(() => void document.dispatchEvent(new Event('visibilitychange')))
+  expect(dot()).toBe('Eye check: looking')
+})
+
+it.each([['camera', getUserMedia], ['video', play]])('closes a %s still starting at Quit', async (_, step) => {
+  vi.useFakeTimers()
+  let go = () => {}
+  step.mockReturnValue(new Promise((done) => (go = () => done(step === play ? undefined : giveCamera()))))
+  render(<App eyeCheck />)
+  await click('Start')
+  await click('Quit')
+  go()
+  await later(500)
+  expect(tracks).toMatchObject([{ live: false }])
+  expect(detectForVideo).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['camera stopped', () => tracks[0].dispatchEvent(new Event('ended'))],
+  ['face model stopped', () => detectForVideo.mockImplementationOnce(() => { throw new Error() })],
+])('says so when the %s, and the drill goes on', async (problem, fail) => {
+  vi.useFakeTimers()
+  render(<App eyeCheck />)
+  await click('Start')
+  fail()
+  await later(6000)
+  expect(screen.getByText(new RegExp(problem))).toBeTruthy()
+  expect(live()).toBe(0)
+  expect(dot()).toBeUndefined()
+  expect(screen.getByRole('status').textContent).toBe('Stay with it.')
+  expect(dropModel).toHaveBeenCalledTimes(problem.startsWith('face') ? 1 : 0)
+  await click('Quit')
+  await click('Start')
+  expect(screen.queryByText(new RegExp(problem))).toBeNull()
+  expect(live()).toBe(1)
 })

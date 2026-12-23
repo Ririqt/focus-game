@@ -12,7 +12,7 @@ It is practice and friction, not treatment. "Bait Block" is a working name.
 - Leaving for more than 5 seconds costs resilience, and after 60 seconds the drill is abandoned.
 - A reload keeps a running drill.
 - Brown noise plays during the drill and a chime marks the end. Mute is in the top corner.
-- Eye check, off by default, asks for your camera and gets a face model ready for spotting when you look away. It does not watch yet: the camera stays closed during a drill.
+- Eye check, off by default, runs your camera during a drill. A dot in the corner fills when you look away. Looking away costs nothing yet.
 - A finished drill shows a round summary, asks for your next real action and counts towards a daily streak.
 
 The extension and the work lock are not built yet. The [design spec](docs/superpowers/specs/2026-12-12-bait-block-design.md) has the day-by-day order.
