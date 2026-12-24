@@ -16,14 +16,14 @@ export function Room({ light = 0, dim, top, object, children }: RoomProps) {
   const steps = Math.round(light * 100) / 100
   return (
     <div className="flex min-h-dvh w-full flex-col bg-bench text-paper">
-      <div className={`relative flex flex-1 flex-col ${object ? 'min-h-52' : 'min-h-36'}`}>
+      <div className={`relative flex flex-1 flex-col ${object ? 'min-h-44' : 'min-h-36'}`}>
         <div className="absolute inset-0 overflow-hidden bg-night">
           <Backdrop light={steps} />
           <div className={`${LIT} bg-night ${dim ? 'opacity-70' : 'opacity-0'}`} />
         </div>
         {top && <div className="relative px-6 pt-16 text-center sm:pt-5">{top}</div>}
         {object && (
-          <div className="relative min-h-32 flex-1">
+          <div className="relative min-h-24 flex-1">
             <div className="absolute inset-x-0 -bottom-7 top-3 z-10 flex items-end justify-center">
               <div className="aspect-200/220 max-h-140 h-full">{object}</div>
             </div>

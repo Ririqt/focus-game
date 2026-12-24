@@ -48,6 +48,15 @@ The owner asked for a new look on 2026-12-24, because the first one was flat.
 - During a drill only a slow sway, growth and light move, and dewdrops swell. With reduced motion none of it is animated.
 - SVG and CSS only: no canvas, image files, web fonts or libraries.
 
+### Dewdrop score
+
+The owner asked for a score on 2026-12-24; the rules are Claude's.
+
+- A dewdrop is worth the seconds waited for it. The waits grow with every catch, so a flat price would pay for missing some on purpose: in 200 simulated drills or more, catching them all has to win on average, and a test checks that.
+- Tapped within 2 seconds: twice the points. Each catch in a row adds 5 more, up to 25. A miss ends the row and costs no points.
+- Baits do not change the score. They already cost resilience and the bloom.
+- The best score is kept per drill length, and only finished drills count.
+
 ### Baits
 
 | Kind | Hook |

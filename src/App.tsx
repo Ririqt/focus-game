@@ -16,8 +16,9 @@ import {
   sessionReducer,
   type GameSession,
 } from './session'
+import { bestAfter, type Best } from './score'
 import { createSound } from './sound'
-import { countDrill, loadStreak, saveClimb, saveMuted, saveNoise, saveSession } from './storage'
+import { countDrill, loadStreak, saveBest, saveClimb, saveMuted, saveNoise, saveSession } from './storage'
 import { NO_STREAK, streakLine, type DailyStreak } from './streak'
 import { useEyeCheck } from './useEyeCheck'
 import { useWork } from './useWork'
@@ -26,12 +27,13 @@ import { startWork, type WorkSession } from './work'
 const VIEWS = { drill: 'Drill', work: 'Work lock', history: 'History' }
 type View = keyof typeof VIEWS
 type Saved = { saved?: GameSession | null; muted?: boolean; streak?: DailyStreak; climb?: Climb }
-type AppProps = Saved & { noise?: boolean; eyeCheck?: boolean; work?: WorkSession | null }
+type AppProps = Saved & { best?: Best; noise?: boolean; eyeCheck?: boolean; work?: WorkSession | null }
 
 function App({
   saved,
   muted: savedMuted = false,
   noise: savedNoise = false,
+  best: savedBest = {},
   streak: savedStreak = NO_STREAK,
   climb: savedClimb = FIRST_CLIMB,
   eyeCheck: savedEyeCheck = false,
@@ -43,6 +45,7 @@ function App({
   const [noise, setNoise] = useState(savedNoise)
   const [streak, setStreak] = useState(savedStreak)
   const [climb, setClimb] = useState(savedClimb)
+  const [best, setBest] = useState(savedBest)
   const [sound] = useState(createSound)
   const { work, now, setWork } = useWork(savedWork)
   const [view, setView] = useState<View>(savedWork ? 'work' : 'drill')
@@ -108,10 +111,12 @@ function App({
     if (counted) void loadStreak().then(setStreak)
   }, [counted])
 
-  // Like the streak, the dewdrop level only moves when a drill is finished.
+  // Like the streak, the dewdrop level and the best score only move when a drill is finished.
   useEffect(() => {
-    if (session.phase === 'completed') void saveClimb(climbAfter(session))
-  }, [session])
+    if (session.phase !== 'completed') return
+    void saveClimb(climbAfter(session))
+    void saveBest(bestAfter(best, session))
+  }, [session, best])
 
   function start(minutes: DrillMinutes) {
     // Browsers only let audio begin inside a click, so this cannot wait for an effect.
@@ -128,7 +133,10 @@ function App({
 
   function quit() {
     // "Back to start" is the only way from a finished drill to the next one.
-    if (session.phase === 'completed') setClimb(climbAfter(session))
+    if (session.phase === 'completed') {
+      setClimb(climbAfter(session))
+      setBest(bestAfter(best, session))
+    }
     dispatch({ type: 'quit' })
     setReturned(true)
   }
@@ -143,7 +151,7 @@ function App({
   return (
     <main className="relative">
       {session.phase !== 'idle' ? (
-        <DrillScreen session={session} streak={streak} dispatch={dispatch} onQuit={quit} />
+        <DrillScreen {...{ session, streak, best, dispatch }} onQuit={quit} />
       ) : view === 'drill' ? (
         <IdleScreen
           onStart={start}
@@ -151,6 +159,7 @@ function App({
           noise={{ on: noise, toggle: () => setNoise(!noise) }}
           focusStart={returned || abandoned}
           streak={shownStreak}
+          best={best}
           note={abandoned ? 'Your last drill was abandoned: you were away too long.' : undefined}
         />
       ) : view === 'history' ? (

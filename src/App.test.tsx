@@ -6,7 +6,7 @@ import App from './App'
 import { APP_NAME } from './config'
 import { FIRST_CLIMB } from './schedule'
 import { IDLE_SESSION, sessionReducer } from './session'
-import { loadClimb, loadMuted, loadNoise, loadSession, loadStreak } from './storage'
+import { loadBest, loadClimb, loadMuted, loadNoise, loadSession, loadStreak } from './storage'
 import { NO_STREAK, recordDrill } from './streak'
 
 const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name })
@@ -90,8 +90,13 @@ describe('drill countdown', () => {
     expect(status()).toBe('Drill complete. Your plant bloomed.')
     expect(plant()).toBe('Plant: bloom')
     expect((await loadClimb()).length).toBeGreaterThan(2)
+    const { 5: best } = await loadBest()
+    expect(best).toBeGreaterThan(200)
+    expect(screen.getByText(`Dewdrop score: ${best}`)).toBeTruthy()
+    expect(screen.getByText('New best for 5 minutes!')).toBeTruthy()
     // The next drill starts higher: no dewdrop in its first 20 seconds.
     fireEvent.click(button('Back to start')!)
+    expect(screen.getByRole('radio', { name: `5 min Best ${best}` })).toBeTruthy()
     fireEvent.click(start())
     for (let second = 0; second < 26; second++, pass(1000)) expect(button('Catch dewdrop')).toBeNull()
   })

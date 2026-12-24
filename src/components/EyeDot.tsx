@@ -8,7 +8,7 @@ export function EyeDot({ awaySince, problem }: { awaySince?: number | null; prob
         <span
           role="img"
           aria-label={awaySince ? 'Eye check: looking away' : 'Eye check: looking'}
-          className="fixed left-6 top-7 size-5 rounded-full border-2 border-paper bg-night p-0.5 ring-4 ring-night/60"
+          className="fixed left-6 top-18 size-5 rounded-full border-2 border-paper bg-night p-0.5 ring-4 ring-night/60"
         >
           {awaySince && (
             // Full when looking away starts to cost. Keyed, so each look-away starts empty.

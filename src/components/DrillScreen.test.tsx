@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { FIRST_CLIMB } from '../schedule'
+import { dewdrops, FIRST_CLIMB } from '../schedule'
 import { IDLE_SESSION, sessionReducer, type BaitKind, type GameSession } from '../session'
 import { NO_STREAK } from '../streak'
 import { DrillScreen } from './DrillScreen'
@@ -17,7 +17,7 @@ const showing = (kind: BaitKind, lastSeenAt = 61_000): GameSession => ({
 })
 const dispatch = vi.fn()
 const screenOf = (session: GameSession) => (
-  <DrillScreen session={session} streak={NO_STREAK} dispatch={dispatch} onQuit={() => {}} />
+  <DrillScreen session={session} streak={NO_STREAK} best={{ 5: 40 }} dispatch={dispatch} onQuit={() => {}} />
 )
 const icon = () => document.querySelector('link')!.getAttribute('href')
 
@@ -70,4 +70,37 @@ it('keeps the keyboard on the timer after a tap, when the button goes away', () 
   button.focus()
   fireEvent.click(button)
   expect(document.activeElement).toBe(screen.getByRole('timer'))
+})
+
+it('shows the score, the row and what the last dewdrop was worth', () => {
+  const [at] = dewdrops(7, 300_000, FIRST_CLIMB, []).ats
+  const points = Math.round(at / 1000)
+  const playing = { ...drill, phase: 'focused', lastSeenAt: 5000 + at + 1000 } as const
+  const { rerender } = render(screenOf(playing))
+  expect(screen.getByText('Dewdrop score: 0')).toBeTruthy()
+  rerender(screenOf({ ...playing, caught: [at], quick: [at] }))
+  expect(screen.getByText(`Dewdrop score: ${2 * points}`)).toBeTruthy()
+  expect(screen.getByText(`+${2 * points}`)).toBeTruthy()
+  expect(screen.getByText('Quick! x2')).toBeTruthy()
+  // Gone once the dewdrop would have been.
+  rerender(screenOf({ ...playing, caught: [at], quick: [at], lastSeenAt: 5000 + at + 8000 }))
+  expect(screen.queryByText(`+${2 * points}`)).toBeNull()
+})
+
+it('ends with the score, next to the best so far', () => {
+  const [at] = dewdrops(7, 300_000, FIRST_CLIMB, []).ats
+  const over = { ...drill, phase: 'completed', lastSeenAt: 305_000 } as const
+  const { rerender } = render(screenOf(over))
+  expect(screen.getByText('Dewdrop score: 0')).toBeTruthy()
+  expect(screen.getByText('Best for 5 minutes: 40')).toBeTruthy()
+  rerender(
+    <DrillScreen
+      session={{ ...over, caught: [at] }}
+      streak={NO_STREAK}
+      best={{ 7: 900 }}
+      dispatch={dispatch}
+      onQuit={() => {}}
+    />,
+  )
+  expect(screen.getByText('New best for 5 minutes!')).toBeTruthy()
 })

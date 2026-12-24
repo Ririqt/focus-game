@@ -1,5 +1,5 @@
 import { GRACE_MS, LONG_GAP_MS, WARMUP_MS } from './config'
-import { CUE_MS, dewdrops, FIRST_CLIMB, schedule, type Climb } from './schedule'
+import { CUE_MS, dewdrops, FIRST_CLIMB, QUICK_MS, schedule, type Climb } from './schedule'
 
 // Types from the design spec, section 6.
 export type Phase = 'idle' | 'warming' | 'focused' | 'baiting' | 'interrupted' | 'completed'
@@ -30,6 +30,7 @@ export interface GameSession {
   baits: BaitEvent[]
   seed: number
   caught: number[] // the `at` of each dewdrop tapped
+  quick: number[] // those tapped at once, for the score
   climb: Climb // the dewdrop level this drill started at
 }
 
@@ -54,6 +55,7 @@ export const IDLE_SESSION: GameSession = {
   baits: [],
   seed: 0,
   caught: [],
+  quick: [],
   climb: FIRST_CLIMB,
 }
 
@@ -173,7 +175,13 @@ export function sessionReducer(session: GameSession, action: SessionAction): Gam
     }
     case 'catch': {
       const cue = isRunning(session.phase) && activeDewdrop(session, action.now)
-      return cue ? { ...session, caught: [...session.caught, cue.at] } : session
+      if (!cue) return session
+      const fast = focusedMs(session, action.now) - cue.at <= QUICK_MS
+      return {
+        ...session,
+        caught: [...session.caught, cue.at],
+        quick: fast ? [...session.quick, cue.at] : session.quick,
+      }
     }
     case 'recover': {
       if (session.phase !== 'interrupted') return session
@@ -197,6 +205,8 @@ export const isRunning = (phase: Phase) => phase !== 'idle' && phase !== 'comple
 const focusedMs = ({ durationMs, endsAt }: GameSession, now: number) =>
   clamp(durationMs - (endsAt! - now), durationMs)
 
+export const elapsedMs = (session: GameSession) => focusedMs(session, session.lastSeenAt)
+
 const cueAt = ({ seed, durationMs }: GameSession, elapsed: number) =>
   schedule(seed, durationMs).find((cue) => cue.at <= elapsed && elapsed < cue.at + CUE_MS)
 
@@ -204,7 +214,7 @@ export const pendingBait = ({ baits }: GameSession) =>
   baits.find((bait) => bait.outcome === 'pending')
 
 // Dewdrops still to come are placed as if the one showing were missed; a catch moves them.
-const dewdropsOf = ({ seed, durationMs, climb, caught }: GameSession) =>
+export const dewdropsOf = ({ seed, durationMs, climb, caught }: GameSession) =>
   dewdrops(seed, durationMs, climb, caught)
 
 export function activeDewdrop(session: GameSession, now = session.lastSeenAt) {

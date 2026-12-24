@@ -10,6 +10,7 @@ It is practice and friction, not treatment. "Bait Block" is a working name.
 - The plant grows under its dome while night turns to sunrise outside the glasshouse.
 - Leave the baits alone. Clicking one dims the plant until you relight it.
 - Tap the dewdrops. Missing too many means no bloom.
+- Each dewdrop scores a point for every second you waited for it, twice that if you tap it within 2 seconds, and up to 25 more for catches in a row. The best score of each drill length is kept.
 - Leaving for more than 5 seconds costs resilience, and after 60 seconds the drill is abandoned.
 - A reload keeps a running drill.
 - A chime marks the end. Background noise, off by default, plays a low rumble during the drill. Mute is in the top corner.

@@ -15,6 +15,8 @@
   --font-dial: Bahnschrift, 'DIN Alternate', 'Segoe UI Variable Display', system-ui, sans-serif;
   --animate-sway: sway 9s ease-in-out infinite alternate;
   --animate-swell: swell 1s ease-in-out infinite alternate;
+  --animate-float: float 1.8s ease-out both;
+  --animate-show: show 1.8s both;
   --animate-open: open 1.6s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
@@ -46,6 +48,23 @@ body {
 @keyframes swell {
   to {
     transform: scale(1.2);
+  }
+}
+
+@keyframes float {
+  15%,
+  65% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-3.5rem);
+  }
+}
+
+@keyframes show {
+  15%,
+  65% {
+    opacity: 1;
   }
 }
 

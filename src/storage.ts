@@ -1,6 +1,7 @@
 import { DEFAULT_SITES } from './config'
 import { recent, type History, type PassUse, type Slip, type SlipChoice } from './history'
 import { FIRST_CLIMB, type Climb } from './schedule'
+import type { Best } from './score'
 import type { GameSession, Phase } from './session'
 import { NO_STREAK, recordDrill, type DailyStreak } from './streak'
 import type { WorkSession } from './work'
@@ -11,6 +12,7 @@ const NOISE_KEY = 'bait-block:noise'
 const EYE_KEY = 'bait-block:eye-check'
 const STREAK_KEY = 'bait-block:streak'
 const CLIMB_KEY = 'bait-block:climb'
+const BEST_KEY = 'bait-block:best-score'
 const CHECK_INS_KEY = 'bait-block:check-ins'
 const SITES_KEY = 'bait-block:sites'
 const HISTORY_KEY = 'bait-block:history'
@@ -63,7 +65,8 @@ export async function loadSession(): Promise<GameSession | null> {
     Array.isArray(saved.baits) &&
     Array.isArray(saved.caught) &&
     isClimb(saved.climb)
-  return usable ? saved : null
+  // A drill from before there were scores has no `quick`.
+  return usable ? { ...saved, quick: Array.isArray(saved.quick) ? saved.quick : [] } : null
 }
 
 export const saveMuted = (muted: boolean) => save(MUTE_KEY, muted)
@@ -104,6 +107,18 @@ export async function loadClimb(): Promise<Climb> {
 }
 
 export const saveClimb = (climb: Climb) => save(CLIMB_KEY, climb)
+
+export async function loadBest(): Promise<Best> {
+  const saved = await load(BEST_KEY)
+  const usable =
+    saved !== null &&
+    typeof saved === 'object' &&
+    !Array.isArray(saved) &&
+    Object.values(saved).every((score) => Number.isInteger(score) && Number(score) >= 0)
+  return usable ? saved : {}
+}
+
+export const saveBest = (best: Best) => save(BEST_KEY, best)
 
 export async function loadWork(): Promise<WorkSession | null> {
   const saved = await load(WORK_KEY)

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { APP_NAME, DEFAULT_MINUTES, DRILL_MINUTES, type DrillMinutes } from '../config'
+import type { Best } from '../score'
 import { LengthPicker } from './LengthPicker'
 import { Plant } from './Plant'
 import { Room } from './Room'
@@ -11,10 +12,11 @@ interface IdleScreenProps {
   eyes: { on: boolean; toggle: () => void; text: string | false }
   focusStart?: boolean
   note?: string
+  best: Best
   streak?: string
 }
 
-export function IdleScreen({ onStart, noise, eyes, focusStart, note, streak }: IdleScreenProps) {
+export function IdleScreen({ onStart, noise, eyes, focusStart, note, streak, best }: IdleScreenProps) {
   const [minutes, setMinutes] = useState<DrillMinutes>(DEFAULT_MINUTES)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -38,7 +40,7 @@ export function IdleScreen({ onStart, noise, eyes, focusStart, note, streak }: I
   return (
     <Room top={title} object={<Plant growth={0} seed={1} />}>
       <form onSubmit={handleSubmit} className="flex w-full max-w-md flex-col items-center gap-4">
-        <LengthPicker legend="Drill length" options={DRILL_MINUTES} chosen={minutes} onChoose={setMinutes} />
+        <LengthPicker legend="Drill length" options={DRILL_MINUTES} chosen={minutes} best={best} onChoose={setMinutes} />
 
         <div className="text-center">
           <div className="flex justify-center gap-3">

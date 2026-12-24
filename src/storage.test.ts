@@ -3,11 +3,13 @@ import { FIRST_CLIMB } from './schedule'
 import { IDLE_SESSION, sessionReducer } from './session'
 import {
   countDrill,
+  loadBest,
   loadClimb,
   loadEyeCheck,
   loadMuted,
   loadSession,
   loadStreak,
+  saveBest,
   saveClimb,
   saveEyeCheck,
   saveMuted,
@@ -123,4 +125,21 @@ describe('inside the extension', () => {
     expect(await loadClimb()).toEqual(FIRST_CLIMB)
     expect(await loadMuted()).toBe(false)
   })
+})
+
+it('keeps the best scores, and gives none for anything else', async () => {
+  localStorage.clear()
+  expect(await loadBest()).toEqual({})
+  await saveBest({ 5: 120 })
+  expect(await loadBest()).toEqual({ 5: 120 })
+  for (const odd of ['[1]', '{"5":"x"}', '{"5":-1}', '3', '{']) {
+    localStorage.setItem('bait-block:best-score', odd)
+    expect(await loadBest()).toEqual({})
+  }
+})
+
+it('opens a drill that was saved before there were scores', async () => {
+  const { quick: _, ...old } = drill
+  localStorage.setItem('bait-block:session', JSON.stringify(old))
+  expect(await loadSession()).toEqual({ ...drill, quick: [] })
 })

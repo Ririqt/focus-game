@@ -1,4 +1,6 @@
 export const CUE_MS = 8000
+// Two seconds, and the quarter it can take to be drawn.
+export const QUICK_MS = 2250
 const GAP_MIN = 20_000
 const GAP_MAX = 75_000
 
