@@ -6,16 +6,33 @@ type Tab = chrome.tabs.Tab
 // Where a tab is going, or where it is.
 const addressOf = (tab: Tab) => tab.pendingUrl || tab.url || ''
 
+async function showReminder(tab: Tab, site: string, slip = '') {
+  const page = new URLSearchParams({ slip, site, from: addressOf(tab) })
+  const url = chrome.runtime.getURL(`block.html?${page}`)
+  // A tab that has just been closed needs no reminder.
+  await chrome.tabs.update(tab.id!, { url }).catch(() => {})
+}
+
+// Tabs that were on a blocked site before the work lock began. Nobody visited them during it,
+// so they cost no strike and leave no slip.
+async function sweep(work: WorkSession, now: number) {
+  const sites = await loadSites()
+  for (const tab of await chrome.tabs.query({})) {
+    const site = blockedSite(work, sites, addressOf(tab), now)
+    if (site) await showReminder(tab, site)
+  }
+  return { ...work, swept: true }
+}
+
+export const clearOpenTabs = (now: number) =>
+  changeWork(async (work) => (isWorking(work, now) && !work.swept ? sweep(work, now) : work))
+
 // One reminder is one strike, however many tabs it takes over.
 async function remind(work: WorkSession, site: string, tabs: Tab[], now: number) {
   const id = crypto.randomUUID()
   const strikes = work.strikes + 1
   await addSlip({ id, at: now, site, choice: strikes >= MAX_STRIKES ? 'blocked' : 'none' })
-  for (const tab of tabs) {
-    const page = new URLSearchParams({ slip: id, site, from: addressOf(tab) })
-    // A tab that has just been closed needs no reminder.
-    await chrome.tabs.update(tab.id!, { url: chrome.runtime.getURL(`block.html?${page}`) }).catch(() => {})
-  }
+  for (const tab of tabs) await showReminder(tab, site, id)
   return { ...work, strikes }
 }
 
@@ -25,6 +42,7 @@ export const checkTab = (tabId: number) =>
   changeWork(async (work) => {
     const now = Date.now()
     if (!isWorking(work, now)) return work
+    if (!work.swept) return sweep(work, now)
     const tab = await chrome.tabs.get(tabId).catch(() => undefined)
     const site = tab && blockedSite(work, await loadSites(), addressOf(tab), now)
     return site ? remind(work, site, [tab], now) : work

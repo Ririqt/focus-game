@@ -1,4 +1,4 @@
-import { checkTab, endAllowance, endVideo } from './guard'
+import { checkTab, clearOpenTabs, endAllowance, endVideo } from './guard'
 import { sendNotices } from './notices'
 import { settleWork, WORK_KEY } from './storage'
 import { isWorking } from './work'
@@ -36,6 +36,7 @@ chrome.notifications.onClicked.addListener(async (id) => {
 async function wake() {
   const now = Date.now()
   await settleWork(now)
+  await clearOpenTabs(now)
   await endAllowance(now)
   const work = await sendNotices(now)
   if (isWorking(work, now)) {
@@ -57,7 +58,7 @@ chrome.storage.onChanged.addListener(async (changes) => {
 chrome.tabs.onUpdated.addListener(async (tabId, change) => {
   if (change.url || change.status === 'loading') await checkTab(tabId)
 })
-// A tab that was open before the work lock is caught when it comes to the front.
+// Also when a tab comes to the front, in case a visit was missed.
 chrome.tabs.onActivated.addListener(({ tabId }) => checkTab(tabId))
 chrome.windows.onFocusChanged.addListener(async (windowId) => {
   if (windowId < 0) return // Chrome itself lost the focus

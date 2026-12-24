@@ -7,14 +7,18 @@ import { allowSite, startWork, takePass } from './work'
 
 let fake: ReturnType<typeof fakeChrome>
 const HOME = 'chrome-extension://id/index.html'
-const work = (checkIns: unknown = false) =>
+const fresh = (checkIns: unknown = false) =>
   startWork({ task: 'Read', minutes: 25, now: Date.now(), id: 'w', checkIns: checkIns === true })
+// Past its first moment, when the tabs that were already open are dealt with.
+const work = (checkIns: unknown = false) => ({ ...fresh(checkIns), swept: true })
 
 beforeEach(async () => {
   fake = fakeChrome()
   fakeLocks()
   vi.resetModules()
   await import('./background')
+  // It looks for a work lock as soon as it starts. Let that finish first.
+  await vi.waitFor(() => expect(fake.chrome.alarms.clear).toHaveBeenCalled())
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -100,6 +104,21 @@ describe('blocked sites', () => {
     expect(slips).toEqual([
       { id: shown.searchParams.get('slip'), at: expect.any(Number), site: 'youtube.com', choice: 'none' },
     ])
+  })
+
+  it('sends tabs that were already open to the reminder, without a strike or a slip', async () => {
+    const open = ['https://www.youtube.com/watch?v=abc', 'https://reddit.com/', 'https://example.com/']
+    fake.tabs.push(...open.map((url, i) => ({ id: i + 1, windowId: i + 1, url })))
+    await changeWork(fresh)
+    // Even if a tab reports first.
+    await Promise.all([fake.fire('updated', 1, { status: 'loading' }), fake.fire('changed', { 'bait-block:work': {} })])
+    expect(urls().map((url) => url.includes('block.html'))).toEqual([true, true, false])
+    expect(new URL(urls()[0]).searchParams.get('from')).toBe(open[0])
+    expect(await strikes()).toBe(0)
+    expect((await loadHistory()).slips).toEqual([])
+    // Only at the start: from now on a visit is a visit.
+    await visit(3, 'https://reddit.com/')
+    expect(await strikes()).toBe(1)
   })
 
   it('closes the door on the third visit', async () => {

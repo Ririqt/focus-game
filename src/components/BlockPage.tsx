@@ -75,8 +75,11 @@ export function BlockPage({ search, open }: BlockPageProps) {
     <Shell title={locked ? `${site} is blocked until the work lock ends.` : 'You are working on'}>
       <p className="w-full text-3xl text-emerald-200 wrap-break-word">{work.task}</p>
       <p className="text-slate-400">
-        {`Visit ${work.strikes} to a blocked site. ${formatClock(work.endsAt - now)} left.`}
-        {!locked && ` From visit ${MAX_STRIKES} on, they stay blocked.`}
+        {id
+          ? `Visit ${work.strikes} to a blocked site. `
+          : `${site} was already open. You can open it again from here when the work lock ends. `}
+        {`${formatClock(work.endsAt - now)} left.`}
+        {id && !locked && ` From visit ${MAX_STRIKES} on, they stay blocked.`}
       </p>
       <div className="flex flex-wrap justify-center gap-3">
         <button type="button" autoFocus onClick={back} className={PRIMARY}>

@@ -19,6 +19,7 @@ It is practice and friction, not treatment. "Bait Block" is a working name.
 
 - Type your task and pick 25, 50 or 90 minutes.
 - YouTube, Reddit, Facebook, Instagram, TikTok and X are blocked. You can change the list between work locks.
+- Tabs already on a blocked site go to a reminder page when you start, and can be opened again from there at the end.
 - The first two visits to a blocked site show your task, with "Back to work" or "Allow 2 minutes". From the third on, blocked sites stay blocked until the end.
 - A learning pass opens one YouTube video, if a judge finds it related to your task. You get 3 per work lock, and can overrule the judge once. When the video ends, the tab closes after a 60 second warning.
 - The judge is Chrome's built-in AI if you download it from the work lock page. Otherwise it matches words.

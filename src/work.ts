@@ -9,6 +9,7 @@ export interface WorkSession {
   startedAt: number
   endsAt: number
   counted: boolean // added to the streak
+  swept: boolean // tabs that were already open have been dealt with
   strikes: number // visits to blocked sites, all sites together
   allowed: { site: string; until: number } | null
   checkIns: boolean
@@ -50,6 +51,7 @@ export const startWork = ({ task, minutes, now, id, checkIns }: WorkStart): Work
   startedAt: now,
   endsAt: now + minutes * 60_000,
   counted: false,
+  swept: false,
   strikes: 0,
   allowed: null,
   checkIns,

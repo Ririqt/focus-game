@@ -75,6 +75,17 @@ it('stops allowing in an old reminder once the third strike has fallen elsewhere
   expect(button('Allow 2 minutes')).toBeNull()
 })
 
+it('keeps a tab that was already open for later, with no 2 minutes to give', async () => {
+  await changeWork(() => startWork({ task: 'Read', minutes: 25, now: Date.now(), id: 'w', checkIns: false }))
+  render(<BlockPage search={`?${new URLSearchParams({ site: 'reddit.com', from: FROM })}`} open={open} />)
+  await settle()
+  expect(screen.getByText(/already open/)).toBeTruthy()
+  expect(button('Allow 2 minutes')).toBeNull()
+  await act(() => vi.advanceTimersByTimeAsync(25 * 60_000))
+  await press('Open reddit.com')
+  expect(open).toHaveBeenCalledExactlyOnceWith(FROM)
+})
+
 it('says when the work lock is over, and then opens the site', async () => {
   await show(3)
   await act(() => vi.advanceTimersByTimeAsync(25 * 60_000))

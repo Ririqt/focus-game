@@ -36,6 +36,7 @@ interface WorkSession {
   counted: boolean // added to the streak
   checkIns: boolean
   nextCheckAt: number | null
+  swept: boolean // tabs that were already open have been dealt with
   strikes: number
   allowed: { site: string; until: number } | null
   passes: { videoId: string; granted: boolean }[]
@@ -65,7 +66,7 @@ interface History {
 3. **The list cannot be edited during a work lock.** The start screen is where it lives.
 4. **Subdomains count.** `youtube.com` covers `m.youtube.com` and `music.youtube.com`.
 5. **Strikes are counted over all sites together.**
-6. **A blocked tab that was open before the work lock** is caught when you switch to it.
+6. **A blocked tab that is already open when the work lock starts** goes to the reminder at once, without a strike, a slip or the 2 minutes. It can be opened again from there at the end. (The owner chose this on 2026-12-24; at first it was caught on switching to it.)
 7. **"Allow 2 minutes" is for that one site.** When it runs out, every tab on that site goes to the reminder, as one strike.
 8. **"Back to work" closes the tab,** or opens a new tab page if it is the last one in the window.
 9. **When a passed video ends, the tab goes straight to the 60 second warning.** Leaving it on YouTube would let the next video start by itself and cost a strike.
