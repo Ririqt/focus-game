@@ -25,7 +25,7 @@
 
 ### Task 2: The screens
 
-**Files:** Create `src/useWork.ts`, `src/components/WorkForm.tsx`, `src/components/WorkScreen.tsx`, `src/components/LengthPicker.tsx`, `src/Work.test.tsx`. Modify `src/App.tsx`, `src/main.tsx`, `src/components/IdleScreen.tsx`, `src/config.ts`.
+**Files:** Create `src/useWork.ts`, `src/components/WorkForm.tsx`, `src/components/WorkScreen.tsx`, `src/components/LengthPicker.tsx`, `src/WorkLock.test.tsx`. Modify `src/App.tsx`, `src/main.tsx`, `src/components/IdleScreen.tsx`, `src/config.ts`.
 
 - [x] **Step 1: Write the failing tests:** start, count down, "Done?", and the streak; "Not yet" offers the same task again; "End early" counts nothing; an empty task does not start; a saved session is on screen after a reload.
 - [x] **Step 2:** Run them. Expected: FAIL.
