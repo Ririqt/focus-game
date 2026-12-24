@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { DEFAULT_WORK_MINUTES, WORK_MINUTES, type WorkMinutes } from '../config'
+import { loadCheckIns, saveCheckIns } from '../storage'
 import { LengthPicker } from './LengthPicker'
 import { SiteList } from './SiteList'
 import { FIELD, PRIMARY } from './styles'
@@ -7,16 +8,19 @@ import { FIELD, PRIMARY } from './styles'
 interface WorkFormProps {
   task: string // from the last round, after "Not yet"
   streak?: string
-  onStart: (task: string, minutes: WorkMinutes) => void
+  onStart: (task: string, minutes: WorkMinutes, checkIns: boolean) => void
 }
 
 export function WorkForm({ task: lastTask, streak, onStart }: WorkFormProps) {
   const [task, setTask] = useState(lastTask)
   const [minutes, setMinutes] = useState<WorkMinutes>(DEFAULT_WORK_MINUTES)
 
+  const [checkIns, setCheckIns] = useState(true)
+  useEffect(() => void loadCheckIns().then(setCheckIns), [])
+
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (task.trim()) onStart(task.trim(), minutes)
+    if (task.trim()) onStart(task.trim(), minutes, checkIns)
   }
 
   return (
@@ -41,6 +45,18 @@ export function WorkForm({ task: lastTask, streak, onStart }: WorkFormProps) {
           />
         </label>
         <LengthPicker legend="Length" options={WORK_MINUTES} chosen={minutes} onChoose={setMinutes} />
+        <label className="flex cursor-pointer items-center gap-3 text-sm text-slate-300">
+          <input
+            type="checkbox"
+            checked={checkIns}
+            onChange={(event) => {
+              setCheckIns(event.target.checked)
+              void saveCheckIns(event.target.checked)
+            }}
+            className="size-5 accent-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+          />
+          Ask now and then if I am still on it
+        </label>
         <button type="submit" className={`${PRIMARY} w-full`}>
           Start work lock
         </button>

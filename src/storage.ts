@@ -10,6 +10,7 @@ const MUTE_KEY = 'bait-block:muted'
 const EYE_KEY = 'bait-block:eye-check'
 const STREAK_KEY = 'bait-block:streak'
 const CLIMB_KEY = 'bait-block:climb'
+const CHECK_INS_KEY = 'bait-block:check-ins'
 const SITES_KEY = 'bait-block:sites'
 const HISTORY_KEY = 'bait-block:history'
 export const WORK_KEY = 'bait-block:work'
@@ -135,6 +136,10 @@ export async function loadSites(): Promise<string[]> {
 
 export const saveSites = (sites: string[]) => save(SITES_KEY, sites)
 
+// On until it is turned off.
+export const saveCheckIns = (on: boolean) => save(CHECK_INS_KEY, on)
+export const loadCheckIns = async () => (await load(CHECK_INS_KEY)) !== false
+
 export async function loadHistory(): Promise<History> {
   const saved = await load(HISTORY_KEY)
   return recent({ slips: Array.isArray(saved?.slips) ? saved.slips : [] }, Date.now())
@@ -142,6 +147,8 @@ export async function loadHistory(): Promise<History> {
 
 const changeHistory = (change: (history: History) => History) =>
   inTurn('history', async () => save(HISTORY_KEY, change(await loadHistory())))
+
+export const clearHistory = () => changeHistory(() => ({ slips: [] }))
 
 export const addSlip = (slip: Slip) =>
   changeHistory((history) => ({ ...history, slips: [...history.slips, slip] }))

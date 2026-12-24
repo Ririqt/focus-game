@@ -28,7 +28,7 @@ async function press(name: string) {
   await settle()
 }
 async function show(strikes: number, from = FROM) {
-  const work = startWork({ task: 'Write chapter 2', minutes: 25, now: Date.now(), id: 'w' })
+  const work = startWork({ task: 'Write chapter 2', minutes: 25, now: Date.now(), id: 'w', checkIns: false })
   await changeWork(() => ({ ...work, strikes }))
   await addSlip({ id: 's', at: Date.now(), site: 'reddit.com', choice: strikes > 2 ? 'blocked' : 'none' })
   render(<BlockPage search={`?${new URLSearchParams({ slip: 's', site: 'reddit.com', from })}`} open={open} />)

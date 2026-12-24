@@ -2,10 +2,10 @@ import { beforeEach, expect, it } from 'vitest'
 import { DEFAULT_SITES } from './config'
 import { addSlip, answerSlip, changeWork, loadHistory, loadStreak, loadWork, settleWork } from './storage'
 import { fakeLocks } from './test/chrome'
-import { allowSite, blockedSite, cleanSite, isWorking, startWork } from './work'
+import { allowSite, blockedSite, cleanSite, isWorking, nextCheck, startWork } from './work'
 
 const START = new Date(2026, 11, 28, 9).getTime()
-const work = startWork({ task: 'Write chapter 2', minutes: 25, now: START, id: 'w' })
+const work = startWork({ task: 'Write chapter 2', minutes: 25, now: START, id: 'w', checkIns: false })
 const END = START + 25 * 60_000
 
 beforeEach(fakeLocks)
@@ -75,4 +75,11 @@ it('keeps what was chosen, for 30 days', async () => {
   // The first answer stands.
   expect(await answerSlip('b', 'back')).toBe(false)
   expect((await loadHistory()).slips.map(({ id, choice }) => [id, choice])).toEqual([['a', 'none'], ['b', 'allowed']])
+})
+
+it('checks in after 3 to 8 minutes, and not past the end', () => {
+  const MINUTE = 60_000
+  expect(nextCheck(START, END, 0)).toBe(START + 3 * MINUTE)
+  expect(nextCheck(START, END, 0.999999)).toBeLessThanOrEqual(START + 8 * MINUTE)
+  expect(nextCheck(END - 3 * MINUTE, END, 0)).toBeNull()
 })

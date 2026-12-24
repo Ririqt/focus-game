@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* Chrome shrinks the text of extension pages to 75%. */
+body {
+  font-size: 1rem;
+}
+
 @keyframes fill {
   from {
     transform: scale(0);

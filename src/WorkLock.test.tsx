@@ -57,6 +57,18 @@ it('does not start without a task', async () => {
 })
 
 it('shows a session that is still running after a reload', async () => {
-  render(<App work={startWork({ task: 'Read', minutes: 50, now: Date.now() - 60_000, id: 'w' })} />)
+  render(<App work={startWork({ task: 'Read', minutes: 50, now: Date.now() - 60_000, id: 'w', checkIns: false })} />)
   expect(screen.getByRole('timer').textContent).toBe('49:00')
+})
+
+it('remembers when "Still on it?" is turned off', async () => {
+  const asks = () => screen.getByRole<HTMLInputElement>('checkbox')
+  const { unmount } = render(<App />)
+  await press('Work lock')
+  expect(asks().checked).toBe(true)
+  fireEvent.click(asks())
+  await pass(0)
+  unmount()
+  await begin()
+  expect(await loadWork()).toMatchObject({ checkIns: false, nextCheckAt: null })
 })

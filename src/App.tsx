@@ -2,6 +2,7 @@ import { useEffect, useReducer, useState } from 'react'
 import { DrillScreen } from './components/DrillScreen'
 import { EyeDot } from './components/EyeDot'
 import { IdleScreen } from './components/IdleScreen'
+import { HistoryScreen } from './components/HistoryScreen'
 import { SMALL } from './components/styles'
 import { WorkForm } from './components/WorkForm'
 import { WorkScreen } from './components/WorkScreen'
@@ -22,6 +23,8 @@ import { useEyeCheck } from './useEyeCheck'
 import { useWork } from './useWork'
 import { startWork, type WorkSession } from './work'
 
+const VIEWS = { drill: 'Drill', work: 'Work lock', history: 'History' }
+type View = keyof typeof VIEWS
 type Saved = { saved?: GameSession | null; muted?: boolean; streak?: DailyStreak; climb?: Climb }
 type AppProps = Saved & { eyeCheck?: boolean; work?: WorkSession | null }
 
@@ -40,7 +43,7 @@ function App({
   const [climb, setClimb] = useState(savedClimb)
   const [sound] = useState(createSound)
   const { work, now, setWork } = useWork(savedWork)
-  const [view, setView] = useState<'drill' | 'work'>(savedWork ? 'work' : 'drill')
+  const [view, setView] = useState<View>(savedWork ? 'work' : 'drill')
   const [task, setTask] = useState('')
   const running = isRunning(session.phase)
   const eyes = useEyeCheck(savedEyeCheck, running)
@@ -145,22 +148,25 @@ function App({
           streak={shownStreak}
           note={abandoned ? 'Your last drill was abandoned: you were away too long.' : undefined}
         />
+      ) : view === 'history' ? (
+        <HistoryScreen />
       ) : work ? (
         <WorkScreen {...{ work, now }} onDone={() => finish('')} onNotYet={() => finish(work.task)} />
       ) : (
         <WorkForm
           task={task}
           streak={shownStreak}
-          onStart={(task, minutes) =>
-            setWork(startWork({ task, minutes, now: Date.now(), id: crypto.randomUUID() }))
-          }
+          onStart={(task, minutes, checkIns) => {
+            const id = crypto.randomUUID()
+            setWork(startWork({ task, minutes, checkIns, id, now: Date.now() }))
+          }}
         />
       )}
       {running && <EyeDot awaySince={awaySince} problem={eyes.problem} />}
       {/* Last in the page, so Tab still reaches the controls of each screen first. */}
       {session.phase === 'idle' && (
         <nav className="fixed left-4 top-4 flex gap-2">
-          {(['drill', 'work'] as const).map((name) => (
+          {(Object.keys(VIEWS) as View[]).map((name) => (
             <button
               key={name}
               type="button"
@@ -168,7 +174,7 @@ function App({
               onClick={() => setView(name)}
               className={SMALL}
             >
-              {name === 'drill' ? 'Drill' : 'Work lock'}
+              {VIEWS[name]}
             </button>
           ))}
         </nav>

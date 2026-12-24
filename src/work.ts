@@ -8,6 +8,9 @@ export interface WorkSession {
   counted: boolean // added to the streak
   strikes: number // visits to blocked sites, all sites together
   allowed: { site: string; until: number } | null
+  checkIns: boolean
+  nextCheckAt: number | null // null when no more are coming
+  told: boolean // that the time is up
 }
 
 export const MAX_STRIKES = 3
@@ -18,9 +21,16 @@ interface WorkStart {
   minutes: number
   now: number
   id: string
+  checkIns: boolean
 }
 
-export const startWork = ({ task, minutes, now, id }: WorkStart): WorkSession => ({
+// 3 to 8 minutes from now, with nothing to count on.
+export function nextCheck(now: number, endsAt: number, chance = Math.random()) {
+  const at = now + Math.round((3 + chance * 5) * 60_000)
+  return at < endsAt ? at : null
+}
+
+export const startWork = ({ task, minutes, now, id, checkIns }: WorkStart): WorkSession => ({
   schemaVersion: 1,
   id,
   task,
@@ -29,6 +39,9 @@ export const startWork = ({ task, minutes, now, id }: WorkStart): WorkSession =>
   counted: false,
   strikes: 0,
   allowed: null,
+  checkIns,
+  nextCheckAt: checkIns ? nextCheck(now, now + minutes * 60_000) : null,
+  told: false,
 })
 
 export const isWorking = (work: WorkSession | null, now: number): work is WorkSession =>

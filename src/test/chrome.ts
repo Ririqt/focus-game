@@ -28,6 +28,11 @@ export function fakeChrome() {
       onAlarm: event('alarm'),
     },
     storage: { onChanged: event('changed') },
+    notifications: {
+      create: vi.fn(async () => {}),
+      clear: vi.fn(async () => {}),
+      onClicked: event('notified'),
+    },
     tabs: {
       create: vi.fn(async () => void contexts.push({ documentUrl: 'chrome-extension://id/index.html' })),
       get: async (id: number) => {

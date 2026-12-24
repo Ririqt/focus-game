@@ -1,4 +1,5 @@
 import { checkTab, endAllowance } from './guard'
+import { sendNotices } from './notices'
 import { settleWork, WORK_KEY } from './storage'
 import { isWorking } from './work'
 
@@ -14,10 +15,15 @@ async function openDrill() {
   await chrome.windows.update(open.windowId, { focused: true })
 }
 
-chrome.action.onClicked.addListener(async () => {
+async function showHome() {
   if (opening) return
   opening = true
   await openDrill().finally(() => (opening = false))
+}
+
+chrome.action.onClicked.addListener(showHome)
+chrome.notifications.onClicked.addListener(async (id) => {
+  await Promise.all([chrome.notifications.clear(id), showHome()])
 })
 
 // Chrome stops this worker whenever it likes, so all it knows is in storage. It does what is
@@ -25,9 +31,11 @@ chrome.action.onClicked.addListener(async () => {
 async function wake() {
   const now = Date.now()
   await settleWork(now)
-  const work = await endAllowance(now)
+  await endAllowance(now)
+  const work = await sendNotices(now)
   if (isWorking(work, now)) {
-    const when = Math.min(work.endsAt, work.allowed?.until ?? Infinity)
+    const { endsAt, allowed, nextCheckAt } = work
+    const when = Math.min(endsAt, allowed?.until ?? endsAt, nextCheckAt ?? endsAt)
     await chrome.alarms.create('wake', { when })
   } else await chrome.alarms.clear('wake')
 }

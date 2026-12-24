@@ -7,7 +7,8 @@ import { allowSite, startWork } from './work'
 
 let fake: ReturnType<typeof fakeChrome>
 const HOME = 'chrome-extension://id/index.html'
-const work = () => startWork({ task: 'Read', minutes: 25, now: Date.now(), id: 'w' })
+const work = (checkIns: unknown = false) =>
+  startWork({ task: 'Read', minutes: 25, now: Date.now(), id: 'w', checkIns: checkIns === true })
 
 beforeEach(async () => {
   fake = fakeChrome()
@@ -22,7 +23,7 @@ afterEach(() => {
 
 it('asks for little, and lets the page run WebAssembly but not eval', () => {
   expect(manifest).toMatchObject({ manifest_version: 3, name: APP_NAME })
-  expect(manifest.permissions).toEqual(['storage', 'alarms', 'tabs'])
+  expect(manifest.permissions).toEqual(['storage', 'alarms', 'tabs', 'notifications'])
   expect(manifest).not.toHaveProperty('host_permissions')
   const policy = manifest.content_security_policy.extension_pages
   expect(policy).toContain("script-src 'self' 'wasm-unsafe-eval';")
@@ -122,5 +123,41 @@ describe('blocked sites', () => {
     expect(await strikes()).toBe(2)
     expect((await loadHistory()).slips).toHaveLength(2)
     expect((await loadWork())!.allowed).toBeNull()
+  })
+})
+
+describe('notifications', () => {
+  const shown = () =>
+    vi.mocked(fake.chrome.notifications.create).mock.calls.map((call) => (call as unknown[])[1])
+  const MINUTE = 60_000
+
+  it('asks "Still on it?" when it is due, once after a long sleep, and plans the next', async () => {
+    vi.useFakeTimers()
+    const { nextCheckAt } = (await changeWork(() => work(true)))!
+    await fake.fire('alarm')
+    expect(shown()).toEqual([])
+    expect(fake.chrome.alarms.create).toHaveBeenLastCalledWith('wake', { when: nextCheckAt })
+    vi.setSystemTime(nextCheckAt! + 10 * MINUTE)
+    await Promise.all([fake.fire('alarm'), fake.fire('alarm')])
+    expect(shown()).toEqual([expect.objectContaining({ title: 'Still on "Read"?' })])
+    const next = (await loadWork())!.nextCheckAt
+    expect(next === null || next >= Date.now() + 3 * MINUTE).toBe(true)
+  })
+
+  it('stays quiet when that is off, and tells the end once', async () => {
+    vi.useFakeTimers()
+    await changeWork(work)
+    vi.setSystemTime(Date.now() + 24 * MINUTE)
+    await fake.fire('alarm')
+    expect(shown()).toEqual([])
+    vi.setSystemTime(Date.now() + MINUTE)
+    await fake.fire('alarm')
+    await fake.fire('startup')
+    expect(shown()).toEqual([expect.objectContaining({ title: 'Time is up', message: 'Done with "Read"?' })])
+  })
+
+  it('opens the drill page when one is clicked', async () => {
+    await fake.fire('notified', 'work')
+    expect(fake.chrome.tabs.create).toHaveBeenCalledOnce()
   })
 })
