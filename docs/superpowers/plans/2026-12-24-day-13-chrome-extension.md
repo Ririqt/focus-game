@@ -37,16 +37,28 @@
 
 **Files:** Modify `src/storage.ts`, `src/storage.test.ts`, `tsconfig.app.json`, `package.json`.
 
-- [ ] **Step 1: Write the failing tests,** with a fake `chrome.storage.local` that answers late: the drill, streak, level and settings come back from it and `localStorage` stays empty; a save followed at once by quitting leaves no drill; a store that refuses gives the defaults and never throws.
-- [ ] **Step 2:** `npx vitest run src/storage.test.ts`. Expected: FAIL.
-- [ ] **Step 3:** Implement. Then the tests pass, the old ones included.
+- [x] **Step 1: Write the failing tests,** with a fake `chrome.storage.local` that answers late: the drill, streak, level and settings come back from it and `localStorage` stays empty; a save followed at once by quitting leaves no drill; a store that refuses gives the defaults and never throws.
+- [x] **Step 2:** `npx vitest run src/storage.test.ts`. Expected: FAIL.
+- [x] **Step 3:** Implement. Then the tests pass, the old ones included.
 
 ### Task 2: The manifest and the worker
 
 **Files:** Create `public/manifest.json`, `src/background.ts`, `src/extension.test.ts`. Modify `vite.config.ts`, `README.md`.
 
-- [ ] **Step 1: Write the failing tests:** the manifest asks for `storage` only and allows WebAssembly but not `eval`; a click opens the drill; a click with the drill open goes to its tab and window; a double click opens one tab.
-- [ ] **Step 2:** `npx vitest run src/extension.test.ts`. Expected: FAIL.
-- [ ] **Step 3:** Implement. Then `npm test`, `npm run build` and `npm run lint` pass.
-- [ ] **Step 4:** Load `dist` in the installed Chrome with a throwaway profile and a fake camera: the icon opens the page once, a drill survives a reload from `chrome.storage.local`, a finished drill counts for the streak, eye check loads and runs, and nothing leaves the extension.
-- [ ] **Step 5:** Commit `feat: run the drill as a Chrome extension`.
+- [x] **Step 1: Write the failing tests:** the manifest asks for `storage` only and allows WebAssembly but not `eval`; a click opens the drill; a click with the drill open goes to its tab and window; a double click opens one tab.
+- [x] **Step 2:** `npx vitest run src/extension.test.ts`. Expected: FAIL.
+- [x] **Step 3:** Implement. Then `npm test`, `npm run build` and `npm run lint` pass.
+- [x] **Step 4:** Load `dist` in the installed Chrome with a throwaway profile and a fake camera: the icon opens the page once, a drill survives a reload from `chrome.storage.local`, a finished drill counts for the streak, eye check loads and runs, and nothing leaves the extension.
+- [x] **Step 5:** Commit `feat: run the drill as a Chrome extension`.
+
+## Left for the owner
+
+- Load `dist` in Chrome (steps in the README) and allow the camera once more: the extension is a new place to Chrome, so the streak, dewdrop level and settings from the dev server do not carry over.
+- The webcam check still owed from Day 12, now in the extension: a minute of normal reading never dims the plant or says the camera stopped; a 6 s look at a phone dims it once; after looking back and Relight the clock carries on without a jump.
+
+## Verified here, and not
+
+- Checked in Chrome 159, headless, with `dist` loaded in a throwaway profile: the icon opens one tab, also on a double click with 0, 20, 80 or 200 ms between the clicks; a running drill survives a reload from `chrome.storage.local`, with `localStorage` empty; a finished drill counts for the streak; a request to an outside address is blocked.
+- Eye check there, with a fake camera that shows no face: the model loads in under a second, the dot reports looking away, and the warm-up waits.
+- The finished drill was a saved one aged to its last seconds, not 5 minutes in real time.
+- Not checked: a real webcam, a visible Chrome window, the camera prompt, and a drill left open while the extension is reloaded.

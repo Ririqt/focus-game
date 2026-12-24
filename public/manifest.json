@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Bait Block",
+  "version": "0.1.0",
+  "description": "A short focus drill. Keep your eyes on the plant and leave the baits alone.",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage"],
+  "action": { "default_title": "Open the drill" },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self'"
+  }
+}

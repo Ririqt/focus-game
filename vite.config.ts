@@ -4,6 +4,16 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    rolldownOptions: {
+      input: ['index.html', 'src/background.ts'],
+      output: {
+        // The manifest names this file, so it cannot carry a hash.
+        entryFileNames: ({ name }) =>
+          name === 'background' ? 'background.js' : 'assets/[name]-[hash].js',
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',

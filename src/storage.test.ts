@@ -1,7 +1,18 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FIRST_CLIMB } from './schedule'
 import { IDLE_SESSION, sessionReducer } from './session'
-import { countDrill, loadClimb, loadSession, loadStreak, saveClimb, saveSession } from './storage'
+import {
+  countDrill,
+  loadClimb,
+  loadEyeCheck,
+  loadMuted,
+  loadSession,
+  loadStreak,
+  saveClimb,
+  saveEyeCheck,
+  saveMuted,
+  saveSession,
+} from './storage'
 import { NO_STREAK } from './streak'
 
 const start = { type: 'start', now: 1000, durationMs: 300_000, id: 'a', seed: 7, climb: FIRST_CLIMB } as const
@@ -64,5 +75,52 @@ describe('dewdrop level storage', () => {
       localStorage.setItem('bait-block:climb', text)
       expect(await loadClimb()).toEqual(FIRST_CLIMB)
     }
+  })
+})
+
+describe('inside the extension', () => {
+  const noon = new Date(2026, 11, 24, 12).getTime()
+  afterEach(() => vi.unstubAllGlobals())
+
+  // Like Chrome's store, it answers later and keeps the order of the calls.
+  function chromeStore() {
+    const data = new Map<string, unknown>()
+    const later = <T>(work: () => T) => new Promise<T>((done) => setTimeout(() => done(work())))
+    const local = {
+      get: (key: string) => later(() => (data.has(key) ? { [key]: data.get(key) } : {})),
+      set: (items: object) =>
+        later(() => Object.entries(items).forEach(([key, value]) => data.set(key, value))),
+      remove: (key: string) => later(() => void data.delete(key)),
+    }
+    vi.stubGlobal('chrome', { storage: { local } })
+    return data
+  }
+
+  it('keeps everything in the store of the extension', async () => {
+    const data = chromeStore()
+    await Promise.all([saveSession(drill), saveClimb([[1, 20], [21, 46]]), saveMuted(true)])
+    await countDrill(noon)
+    expect(await countDrill(noon)).toMatchObject({ totalSessions: 2 })
+    expect(await loadSession()).toEqual(drill)
+    expect(await loadClimb()).toEqual([[1, 20], [21, 46]])
+    expect([await loadMuted(), await loadEyeCheck()]).toEqual([true, false])
+    expect([data.size, localStorage.length]).toEqual([4, 0])
+  })
+
+  it('does not bring back a drill that was quit right after a save', async () => {
+    chromeStore()
+    await Promise.all([saveSession(drill), saveSession(IDLE_SESSION)])
+    expect(await loadSession()).toBeNull()
+  })
+
+  it('carries on when the store refuses', async () => {
+    const refuse = () => Promise.reject(new Error('Extension context invalidated.'))
+    vi.stubGlobal('chrome', { storage: { local: { get: refuse, set: refuse, remove: refuse } } })
+    await Promise.all([saveSession(drill), saveSession(IDLE_SESSION), saveEyeCheck(true), saveClimb([[1, 20]])])
+    expect(await countDrill(noon)).toMatchObject({ totalSessions: 1 })
+    expect(await loadSession()).toBeNull()
+    expect(await loadStreak()).toEqual(NO_STREAK)
+    expect(await loadClimb()).toEqual(FIRST_CLIMB)
+    expect(await loadMuted()).toBe(false)
   })
 })
