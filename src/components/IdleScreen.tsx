@@ -62,7 +62,7 @@ export function IdleScreen({ onStart, eyes, focusStart, note, streak }: IdleScre
           Eye check
         </button>
         <p aria-live="polite" className="mt-3 text-sm text-slate-400">
-          {eyes.text || 'Uses your camera during a drill. No video is saved or sent.'}
+          {eyes.text || 'Looking away for 5 seconds dims the plant. No video is saved or sent.'}
         </p>
       </div>
 

@@ -1,1 +1,7 @@
 @import "tailwindcss";
+
+@keyframes fill {
+  from {
+    transform: scale(0);
+  }
+}

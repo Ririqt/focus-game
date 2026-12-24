@@ -13,6 +13,7 @@ let tracks: (EventTarget & { live: boolean })[]
 const getUserMedia = vi.fn()
 const detectForVideo = vi.fn()
 const play = vi.fn()
+const playback = vi.fn()
 const giveCamera = async () => {
   const track = Object.assign(new EventTarget(), { live: true, stop: () => (track.live = false) })
   tracks.push(track)
@@ -32,9 +33,10 @@ beforeEach(() => {
   vi.mocked(dropModel).mockReset()
   detectForVideo.mockReset().mockReturnValue(LOOKING)
   // jsdom plays no video. This one has a new frame at every look.
-  let frame = 0
+  let totalVideoFrames = 0
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(play.mockReset().mockResolvedValue(undefined))
-  vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'get').mockImplementation(() => ++frame)
+  playback.mockReset().mockImplementation(() => ({ totalVideoFrames: ++totalVideoFrames }))
+  HTMLVideoElement.prototype.getVideoPlaybackQuality = playback
   vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } })
 })
 afterEach(() => {
@@ -128,10 +130,16 @@ it('keeps one camera open for each drill, and closes it on Quit and at the end',
   }
 })
 
-it('fills the dot on looking away, in a restored drill too, and clears it in a hidden tab', async () => {
+// A drill saved just now, so its baits and dewdrops come at the same times in every run.
+function restore() {
   vi.useFakeTimers()
   const start = { type: 'start' as const, now: Date.now(), durationMs: 300_000, id: 'a', seed: 7, climb: FIRST_CLIMB }
   render(<App eyeCheck saved={sessionReducer(IDLE_SESSION, start)} />)
+}
+const status = () => screen.getByRole('status').textContent
+
+it('fills the dot on looking away, in a restored drill too, and clears it in a hidden tab', async () => {
+  restore()
   detectForVideo.mockReturnValue(NO_FACE)
   await later(200)
   expect(dot()).toBe('Eye check: looking away')
@@ -171,4 +179,44 @@ it.each([
   await click('Start')
   expect(screen.queryByText(new RegExp(problem))).toBeNull()
   expect(live()).toBe(1)
+})
+
+// React only draws between steps, so time passes in steps as short as a tick.
+async function pageTime(ms: number) {
+  for (let passed = 0; passed < ms; passed += 250) await later(250)
+}
+
+it('dims the plant past 5 s of looking away, holds the clock, and abandons after 60 s', async () => {
+  restore()
+  await pageTime(6000)
+  detectForVideo.mockReturnValue(NO_FACE)
+  await pageTime(4500)
+  expect(status()).toBe('Stay with it.')
+  await pageTime(1000)
+  expect(status()).toBe('Your plant dimmed.')
+  const clock = screen.getByRole('timer').textContent
+  await pageTime(10_000)
+  expect(screen.getByRole('timer').textContent).toBe(clock)
+  detectForVideo.mockReturnValue(LOOKING)
+  await click('Relight the plant')
+  await pageTime(3000)
+  expect(status()).toBe('Stay with it.')
+  expect(screen.getByRole('timer').textContent).not.toBe(clock)
+  detectForVideo.mockReturnValue(NO_FACE)
+  await pageTime(61_000)
+  expect(status()).toContain('abandoned')
+  expect(live()).toBe(0)
+})
+
+it('takes a frozen picture for a stopped camera, not for looking away', async () => {
+  restore()
+  await pageTime(6000)
+  detectForVideo.mockReturnValue(NO_FACE)
+  await pageTime(4000)
+  // Chrome keeps currentTime running on a frozen picture. Only the frame count stops.
+  playback.mockReturnValue({ totalVideoFrames: 40 })
+  await pageTime(4000)
+  expect(status()).toBe('Stay with it.')
+  expect(screen.getByText(/camera stopped/)).toBeTruthy()
+  expect(live()).toBe(0)
 })

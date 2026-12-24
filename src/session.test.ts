@@ -238,6 +238,69 @@ describe('leaving', () => {
   })
 })
 
+describe('looking away', () => {
+  const focused = tick(100_000)
+  // Ticks four times a second with the page open, away since `awaySince`.
+  function away(from: typeof warming, until: number, awaySince = from.lastSeenAt) {
+    let session = from
+    for (let now = from.lastSeenAt + 250; now <= until; now += 250)
+      session = sessionReducer(session, { type: 'tick', now, awaySince })
+    return session
+  }
+
+  it('costs nothing up to 5 seconds, and the clock runs on', () => {
+    expect(away(focused, 105_000)).toMatchObject({ phase: 'focused', resilience: 100, endsAt: 306_000 })
+  })
+
+  it('dims the plant once past that, and holds the clock until the player looks back', () => {
+    const dimmed = away(focused, 105_250)
+    expect(dimmed).toMatchObject({ phase: 'interrupted', resilience: 80 })
+    const later = away(focused, 130_000)
+    expect(later).toMatchObject({ phase: 'interrupted', resilience: 80 })
+    expect([remainingMs(dimmed), remainingMs(later)]).toEqual([201_000, 201_000])
+    // The same as leaving for that long.
+    expect(later).toEqual(back(focused, 130_000))
+    expect(remainingMs(back(later, 131_000))).toBe(200_000)
+  })
+
+  it('charges the next look-away, but not the same one again after Relight', () => {
+    const relit = recover(away(focused, 110_000), 110_000)
+    const still = away(relit, 120_000, 100_000)
+    expect(still).toMatchObject({ phase: 'focused', resilience: 85 })
+    expect(away(back(still, 121_000), 127_000)).toMatchObject({ phase: 'interrupted', resilience: 65 })
+  })
+
+  it('costs nothing more while the plant is dim, but still abandons after 60 seconds', () => {
+    const dimmed = away({ ...focused, phase: 'interrupted', resilience: 80 }, 159_750)
+    expect(dimmed).toMatchObject({ phase: 'interrupted', resilience: 80 })
+    expect(away(dimmed, 160_000, 100_000)).toBe(ABANDONED_SESSION)
+  })
+
+  it('makes the warm-up wait at once, at no cost', () => {
+    const waiting = away(tick(3000), 33_000)
+    expect(waiting).toMatchObject({ phase: 'warming', resilience: 100, endsAt: 336_000 })
+    expect(warmupRemainingMs(waiting)).toBe(3000)
+  })
+
+  it('finishes a drill that runs out within the 5 seconds', () => {
+    expect(away(tick(301_000), 306_000)).toMatchObject({ phase: 'completed', resilience: 100 })
+    const late = sessionReducer({ ...tick(301_000), lastSeenAt: 305_900 }, { type: 'tick', now: 306_100, awaySince: 301_000 })
+    expect(late).toMatchObject({ phase: 'completed', resilience: 100 })
+  })
+
+  it('charges a sleep in the middle of it once, as leaving', () => {
+    const asleep = away(focused, 102_000)
+    const woken = sessionReducer(asleep, { type: 'tick', now: 132_000, awaySince: 100_000 })
+    expect(woken).toEqual(back(asleep, 132_000))
+    expect(away(woken, 140_000, 100_000).resilience).toBe(80)
+  })
+
+  it('closes a bait that was showing, as resisted', () => {
+    const dimmed = away(tick(on('stalledTimer')), on('stalledTimer', 5250))
+    expect(dimmed.baits.map((b) => b.outcome)).toEqual(['resisted'])
+  })
+})
+
 describe('formatClock', () => {
   it('rounds seconds up so a running drill never reads 0:00', () => {
     expect([300_000, 61_000, 1, 0].map(formatClock)).toEqual(['5:00', '1:01', '0:01', '0:00'])

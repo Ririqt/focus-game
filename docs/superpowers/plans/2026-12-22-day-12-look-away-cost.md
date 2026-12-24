@@ -42,21 +42,27 @@
 
 **Interfaces:** `{ type: 'tick'; now: number; awaySince?: number | null }`
 
-- [ ] **Step 1: Write the failing tests:** free up to 5 s; one charge past it, with the clock held; a second look-away charges again; Relight while away; already dim; 60 s abandons; the warm-up waits; a drill ending within the 5 s; a sleep charged once; a bait showing closes as resisted.
-- [ ] **Step 2:** `npx vitest run src/session.test.ts`. Expected: FAIL.
-- [ ] **Step 3:** Implement. Then the tests pass.
+- [x] **Step 1: Write the failing tests:** free up to 5 s; one charge past it, with the clock held; a second look-away charges again; Relight while away; already dim; 60 s abandons; the warm-up waits; a drill ending within the 5 s; a sleep charged once; a bait showing closes as resisted.
+- [x] **Step 2:** `npx vitest run src/session.test.ts`. Expected: FAIL.
+- [x] **Step 3:** Implement. Then the tests pass.
 
 ### Task 2: The app, the camera and the dot
 
-**Files:** Modify `src/App.tsx`, `src/watchEyes.ts`, `src/components/EyeDot.tsx`, `src/index.css`, `src/components/IdleScreen.tsx`, `src/useEyeCheck.test.tsx`, `README.md`.
+**Files:** Modify `src/App.tsx`, `src/useEyeCheck.ts`, `src/watchEyes.ts`, `src/components/EyeDot.tsx`, `src/index.css`, `src/components/IdleScreen.tsx`, `src/useEyeCheck.test.tsx`, `README.md`.
 
-- [ ] **Step 1: Write the failing tests:** no face for over 5 s dims the plant and holds the clock until the player looks back; 60 s abandons and closes the camera; a frozen picture shows the note and charges nothing.
-- [ ] **Step 2:** `npx vitest run src/useEyeCheck.test.tsx`. Expected: FAIL.
-- [ ] **Step 3:** Implement. Then `npm test`, `npm run build` and `npm run lint` pass.
-- [ ] **Step 4:** In the browser, on the built version with a fake camera: the dim at 5 s, the held clock, Relight, the abandon at 60 s, and a frozen picture.
-- [ ] **Step 5:** Commit `feat: make looking away cost the same as leaving`.
+- [x] **Step 1: Write the failing tests:** no face for over 5 s dims the plant and holds the clock until the player looks back; 60 s abandons and closes the camera; a frozen picture shows the note and charges nothing.
+- [x] **Step 2:** `npx vitest run src/useEyeCheck.test.tsx`. Expected: FAIL.
+- [x] **Step 3:** Implement. Then `npm test`, `npm run build` and `npm run lint` pass.
+- [x] **Step 4:** In the browser, on the built version with a fake camera: the dim at 5 s, the held clock, Relight, the abandon at 60 s, and a frozen picture.
+- [x] **Step 5:** Commit `feat: make looking away cost the same as leaving`.
 
 ## Left for the owner
 
 - In Chrome with the real webcam: a 6 s look at a phone dims the plant once, the clock carries on after looking back, and a minute of normal reading never dims it.
 - Known limit: a single misread "looking" starts the 5 s again. If the phone test does not dim the plant, start there.
+
+## Verified here, and not
+
+- Checked on the built version with a fake camera that shows no face: the dot fills over 5 s, the plant dims once at 5.0 s, the clock stands still, Relight while away costs nothing more, and at 60 s the drill is abandoned and the camera closes. A frozen picture shows the note and costs nothing.
+- Found there: Chrome keeps a video's `currentTime` running when the picture freezes, so new pictures are told apart by `getVideoPlaybackQuality().totalVideoFrames`.
+- Not checked: a real webcam with this build. The frame count is new since the owner's check of Day 11, and if a webcam reported it differently, every drill would say the camera stopped after about 2 s.

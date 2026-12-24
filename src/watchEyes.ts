@@ -30,11 +30,21 @@ export function watchEyes(onLook: (looking: boolean) => void, onFail: (error: un
     await video.play()
     if (over.signal.aborted) return
     let seen = -1
+    let still = 0
     const look = () => {
       // A hidden tab is already charged as leaving, so it is never also a look away.
-      if (document.hidden) return onLook(true)
-      if (video.currentTime === seen) return
-      seen = video.currentTime
+      if (document.hidden) {
+        still = 0
+        return onLook(true)
+      }
+      // A frozen picture says nothing about the player. Counted in checks, so a page that
+      // slept does not trip it.
+      const frames = video.getVideoPlaybackQuality().totalVideoFrames
+      still = frames === seen ? still + 1 : 0
+      if (still > 5) onLook(true)
+      if (still === 20) fail({ name: 'CameraStopped' })
+      if (still) return
+      seen = frames
       try {
         // The model outlives the drill and needs times that only go up.
         onLook(isLooking(model.detectForVideo(video, performance.now())))

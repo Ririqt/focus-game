@@ -35,6 +35,7 @@ function App({
   const [sound] = useState(createSound)
   const running = isRunning(session.phase)
   const eyes = useEyeCheck(savedEyeCheck, running)
+  const { awaySince } = eyes
   const abandoned = session === ABANDONED_SESSION
 
   // Every change is saved, so a reload finds a drill that was seen a moment ago.
@@ -43,7 +44,7 @@ function App({
   // Each tick only asks the reducer to read the clock again; nothing is counted.
   useEffect(() => {
     if (!running) return
-    const tick = () => dispatch({ type: 'tick', now: Date.now() })
+    const tick = () => dispatch({ type: 'tick', now: Date.now(), awaySince })
     // A hidden page does not tick, so the reducer sees the whole absence on return.
     const watch = () => {
       if (!document.hidden) tick()
@@ -56,7 +57,7 @@ function App({
       clearInterval(id)
       document.removeEventListener('visibilitychange', tick)
     }
-  }, [running])
+  }, [running, awaySince])
 
   useEffect(() => {
     sound.setMuted(muted)
@@ -123,7 +124,7 @@ function App({
       ) : (
         <DrillScreen session={session} streak={streak} dispatch={dispatch} onQuit={quit} />
       )}
-      {running && <EyeDot awaySince={eyes.awaySince} problem={eyes.problem} />}
+      {running && <EyeDot awaySince={awaySince} problem={eyes.problem} />}
       {/* Last in the page, so Tab still reaches the drill controls first. */}
       <button
         type="button"

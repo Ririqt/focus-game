@@ -35,7 +35,8 @@ export interface GameSession {
 
 export type SessionAction =
   | { type: 'start'; now: number; durationMs: number; id: string; seed: number; climb: Climb }
-  | { type: 'tick'; now: number }
+  // awaySince: when the player looked away, if eye check sees them doing so.
+  | { type: 'tick'; now: number; awaySince?: number | null }
   | { type: 'bait' | 'catch' | 'recover'; now: number }
   | { type: 'quit' }
 
@@ -59,27 +60,44 @@ export const IDLE_SESSION: GameSession = {
 // An idle session the start screen can tell apart, so it can say what happened.
 export const ABANDONED_SESSION: GameSession = { ...IDLE_SESSION }
 
+const pushedBack = (session: GameSession, ms: number): GameSession => ({
+  ...session,
+  startedAt: session.startedAt! + ms,
+  endsAt: session.endsAt! + ms,
+})
+
+const dimmed = (session: GameSession): GameSession => ({
+  ...session,
+  phase: 'interrupted',
+  resilience: Math.max(0, session.resilience - 20),
+  baits: session.baits.map((bait) =>
+    bait.outcome === 'pending' ? { ...bait, outcome: 'resisted' } : bait,
+  ),
+})
+
+const inWarmup = ({ lastSeenAt, startedAt }: GameSession) => lastSeenAt < startedAt! + WARMUP_MS
+
 // Time away beyond the grace does not count towards the drill, and it costs resilience.
 function afterAbsence(session: GameSession, now: number): GameSession {
   const { lastSeenAt } = session
-  const startedAt = session.startedAt!
-  const endsAt = session.endsAt!
   const gap = now - lastSeenAt
   // A drill that ran out within the grace simply finishes.
-  if (gap <= GRACE_MS || endsAt - lastSeenAt <= GRACE_MS) return session
+  if (gap <= GRACE_MS || session.endsAt! - lastSeenAt <= GRACE_MS) return session
   // Nothing has grown yet during the warm-up, so it just waits.
-  const warming = lastSeenAt < startedAt + WARMUP_MS
-  const shift = warming ? gap : gap - GRACE_MS
-  const moved = { ...session, startedAt: startedAt + shift, endsAt: endsAt + shift }
-  if (warming) return moved
-  return {
-    ...moved,
-    phase: 'interrupted',
-    resilience: Math.max(0, session.resilience - 20),
-    baits: session.baits.map((bait) =>
-      bait.outcome === 'pending' ? { ...bait, outcome: 'resisted' } : bait,
-    ),
-  }
+  if (inWarmup(session)) return pushedBack(session, gap)
+  return dimmed(pushedBack(session, gap - GRACE_MS))
+}
+
+// Looking away costs the same, but the page keeps ticking, so the end moves a little each time.
+function afterLookingAway(session: GameSession, now: number, awaySince: number): GameSession {
+  const { lastSeenAt, endsAt, phase } = session
+  const warming = inWarmup(session)
+  const from = warming ? awaySince : awaySince + GRACE_MS
+  const uncounted = now - Math.max(lastSeenAt, from)
+  if (uncounted <= 0 || endsAt! <= from) return session
+  const moved = pushedBack(session, uncounted)
+  // Only the tick that passes the grace costs anything, and not if the plant is dim already.
+  return warming || phase === 'interrupted' || lastSeenAt > from ? moved : dimmed(moved)
 }
 
 export function sessionReducer(session: GameSession, action: SessionAction): GameSession {
@@ -101,9 +119,14 @@ export function sessionReducer(session: GameSession, action: SessionAction): Gam
     }
     case 'tick': {
       if (!isRunning(session.phase)) return session
-      const { now } = action
-      if (now - session.lastSeenAt >= LONG_GAP_MS) return ABANDONED_SESSION
-      const current = afterAbsence(session, now)
+      const { now, awaySince } = action
+      const gap = now - session.lastSeenAt
+      if (Math.max(gap, now - (awaySince ?? now)) >= LONG_GAP_MS) return ABANDONED_SESSION
+      // A page that slept while the player looked away is charged for the sleep only.
+      const current =
+        awaySince && gap <= GRACE_MS
+          ? afterLookingAway(session, now, awaySince)
+          : afterAbsence(session, now)
       const { phase, startedAt, endsAt } = current
       const done = now >= endsAt!
       const elapsed = focusedMs(current, now)

@@ -30,8 +30,9 @@ export function useEyeCheck(saved: boolean, running: boolean) {
     if (!on || !running) return
     const stop = watchEyes(
       (looking) => {
+        const now = Date.now() // read here, because React may run the update later
         setProblem('')
-        setAwaySince((since) => (looking ? null : (since ?? Date.now())))
+        setAwaySince((since) => (looking ? null : (since ?? now)))
       },
       (error) => {
         setAwaySince(undefined)
