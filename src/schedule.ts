@@ -4,8 +4,11 @@ const GAP_MAX = 75_000
 
 export interface Cue {
   at: number // focused milliseconds since the warm-up ended
-  kind: 'earlyHarvest' | 'stalledTimer'
+  kind: 'earlyHarvest' | OtherKind
 }
+
+const OTHERS = ['stalledTimer', 'vanishingSeed', 'halfSentence', 'typo'] as const
+type OtherKind = (typeof OTHERS)[number]
 
 // A small seeded generator (mulberry32), so one session always plays out the same way.
 export function random(seed: number) {
@@ -16,6 +19,21 @@ export function random(seed: number) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
+}
+
+// Kinds have random numbers of their own, so a seed keeps the bait times it always had.
+// One bait is always a stalled timer; the rest are any kind, never twice in a row.
+function kindsOf(seed: number, count: number) {
+  const next = random(seed ^ 0xba17)
+  const stalled = Math.floor(next() * count)
+  const kinds: OtherKind[] = []
+  for (let i = 0; i < count; i++) {
+    const options = OTHERS.filter(
+      (kind) => kind !== kinds[i - 1] && !(i === stalled - 1 && kind === 'stalledTimer'),
+    )
+    kinds.push(i === stalled ? 'stalledTimer' : options[Math.floor(next() * options.length)])
+  }
+  return kinds
 }
 
 export function schedule(seed: number, durationMs: number): Cue[] {
@@ -31,10 +49,12 @@ export function schedule(seed: number, durationMs: number): Cue[] {
   // Each pair once held one dewdrop and one bait, in random order. The dewdrop slots now
   // stay empty, so a seed keeps the bait times it always had.
   let dewFirst = true
-  const cues = times.flatMap((at, i): Cue[] => {
+  const ats = times.filter((_, i) => {
     if (i % 2 === 0) dewFirst = next() < 0.5
-    return (i % 2 === 0) === dewFirst ? [] : [{ at, kind: 'stalledTimer' }]
+    return (i % 2 === 0) !== dewFirst
   })
+  const kinds = kindsOf(seed, ats.length)
+  const cues = ats.map((at, i): Cue => ({ at, kind: kinds[i] }))
   return [...cues, { at: harvest, kind: 'earlyHarvest' as const }].sort((a, b) => a.at - b.at)
 }
 

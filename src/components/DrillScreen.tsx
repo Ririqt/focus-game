@@ -7,12 +7,29 @@ import {
   pendingBait,
   remainingMs,
   warmupRemainingMs,
+  type BaitEvent,
   type GameSession,
   type SessionAction,
 } from '../session'
 import type { DailyStreak } from '../streak'
+import { useTabBait } from '../useTabBait'
 import { Plant } from './Plant'
 import { RoundSummary } from './RoundSummary'
+
+function baitLabel({ kind, expiresAt }: BaitEvent, now: number) {
+  switch (kind) {
+    case 'earlyHarvest':
+      return 'Collect bloom'
+    case 'stalledTimer':
+      return 'Timer stuck? Fix'
+    case 'vanishingSeed':
+      return `Rare seed, gone in ${Math.max(1, Math.ceil((expiresAt - now) / 1000))}`
+    case 'halfSentence':
+      return 'Your focus score is unusual because... Read more'
+    case 'typo':
+      return 'Fix the typo'
+  }
+}
 
 interface DrillScreenProps {
   session: GameSession
@@ -31,24 +48,28 @@ export function DrillScreen({ session, streak, dispatch, onQuit }: DrillScreenPr
   const completed = session.phase === 'completed'
   const dimmed = session.phase === 'interrupted'
   const missed = completed ? missedBloom(session) : null
+  const bait = pendingBait(session)
+  useTabBait(bait?.kind)
   const message = warming
     ? `Get ready. ${session.durationMs / 60_000} minute drill.`
     : completed
       ? `Drill complete. ${missed ? `No bloom: ${missed}.` : 'Your plant bloomed.'}`
       : dimmed
         ? 'Your plant dimmed.'
-        : 'Stay with it.'
+        : bait?.kind === 'typo'
+          ? 'Stay wiht it.'
+          : 'Stay with it.'
 
-  const bait = pendingBait(session)
   // A stalled timer only freezes what is drawn; the real clock keeps running.
   const clock = bait?.kind === 'stalledTimer' ? { ...session, lastSeenAt: bait.shownAt } : session
   const drop = activeDewdrop(session)
   const place = random(session.seed + (drop?.at ?? 0))
   const offer = dimmed
-    ? { type: 'recover' as const, label: 'Relight the plant', color: 'bg-emerald-400' }
+    ? { type: 'recover' as const, key: 'recover', label: 'Relight the plant', color: 'bg-emerald-400' }
     : bait && {
         type: 'bait' as const,
-        label: bait.kind === 'earlyHarvest' ? 'Collect bloom' : 'Timer stuck? Fix',
+        key: bait.id,
+        label: baitLabel(bait, session.lastSeenAt),
         color: 'bg-amber-300',
       }
 
@@ -90,14 +111,14 @@ export function DrillScreen({ session, streak, dispatch, onQuit }: DrillScreenPr
 
       {completed && <RoundSummary session={session} streak={streak} />}
       {/* A fixed slot, so Quit never moves under a finger when a bait appears. */}
-      <div className={completed ? 'hidden' : 'flex h-12 items-center'}>
+      <div className={completed ? 'hidden' : 'flex h-16 items-center'}>
         {offer && (
           // Keyed, so a new button never inherits focus and a held Enter cannot click it.
           <button
-            key={offer.label}
+            key={offer.key}
             type="button"
             onClick={() => tap(offer.type)}
-            className={`${offer.color} rounded-full px-8 py-3 font-medium text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-100`}
+            className={`${offer.color} max-w-xs rounded-full px-8 py-3 leading-tight font-medium text-slate-950 tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-100`}
           >
             {offer.label}
           </button>

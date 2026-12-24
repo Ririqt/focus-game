@@ -1,0 +1,65 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { beforeEach, expect, it, vi } from 'vitest'
+import { FIRST_CLIMB } from '../schedule'
+import { IDLE_SESSION, sessionReducer, type BaitKind, type GameSession } from '../session'
+import { NO_STREAK } from '../streak'
+import { DrillScreen } from './DrillScreen'
+
+const start = { type: 'start', now: 0, durationMs: 300_000, id: 'a', seed: 7, climb: FIRST_CLIMB } as const
+const drill = sessionReducer(IDLE_SESSION, start)
+
+// One second into a bait of this kind.
+const showing = (kind: BaitKind, lastSeenAt = 61_000): GameSession => ({
+  ...drill,
+  phase: 'baiting',
+  lastSeenAt,
+  baits: [{ id: '1', kind, shownAt: 60_000, expiresAt: 68_000, outcome: 'pending' }],
+})
+const dispatch = vi.fn()
+const screenOf = (session: GameSession) => (
+  <DrillScreen session={session} streak={NO_STREAK} dispatch={dispatch} onQuit={() => {}} />
+)
+const icon = () => document.querySelector('link')!.getAttribute('href')
+
+beforeEach(() => {
+  dispatch.mockReset()
+  document.title = 'Game'
+  document.head.innerHTML += '<link rel="icon" href="/favicon.svg" />'
+})
+
+it.each([
+  ['earlyHarvest', /Collect bloom/],
+  ['stalledTimer', /Timer stuck\? Fix/],
+  ['vanishingSeed', /Rare seed, gone in 7/],
+  ['halfSentence', /unusual because\.\.\..*Read more/],
+  ['typo', /Fix the typo/],
+] as const)('offers a button for %s', (kind, name) => {
+  render(screenOf(showing(kind)))
+  fireEvent.click(screen.getByRole('button', { name }))
+  expect(dispatch).toHaveBeenCalledWith({ type: 'bait', now: expect.any(Number) })
+})
+
+it('misspells its own message for the typo, and only then', () => {
+  const { rerender } = render(screenOf(showing('typo')))
+  expect(screen.getByRole('status').textContent).toBe('Stay wiht it.')
+  rerender(screenOf({ ...drill, phase: 'focused', lastSeenAt: 70_000 }))
+  expect(screen.getByRole('status').textContent).toBe('Stay with it.')
+})
+
+it('counts the seed down on one and the same button', () => {
+  const { rerender } = render(screenOf(showing('vanishingSeed')))
+  const button = screen.getByRole('button', { name: /gone in 7/ })
+  rerender(screenOf(showing('vanishingSeed', 66_500)))
+  expect(screen.getByRole('button', { name: /gone in 2/ })).toBe(button)
+})
+
+it('changes the tab along with a bait, and puts it back, also when you quit', () => {
+  const { rerender, unmount } = render(screenOf(showing('vanishingSeed')))
+  expect([document.title, icon()]).toEqual(['(1) Rare seed', 'favicon-dot.svg'])
+  rerender(screenOf(showing('stalledTimer')))
+  expect([document.title, icon()]).toEqual(['Game', '/favicon.svg'])
+  rerender(screenOf(showing('halfSentence')))
+  expect(document.title).toBe('(1) About your focus')
+  unmount()
+  expect([document.title, icon()]).toEqual(['Game', '/favicon.svg'])
+})

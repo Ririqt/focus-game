@@ -23,6 +23,24 @@ describe('schedule', () => {
     }
   })
 
+  it('uses every kind of bait, without moving any of them', () => {
+    const kinds = new Set<string>()
+    let times = 0
+    for (let seed = 0; seed < 200; seed++) {
+      for (const durationMs of LENGTHS) {
+        for (const { at, kind } of schedule(seed, durationMs)) {
+          kinds.add(kind)
+          times = (times * 31 + at + Number(kind === 'earlyHarvest')) | 0
+        }
+      }
+    }
+    expect([...kinds].sort()).toEqual(
+      ['earlyHarvest', 'halfSentence', 'stalledTimer', 'typo', 'vanishingSeed'],
+    )
+    // Taken from the schedule before the last three kinds were added.
+    expect(times).toBe(-812176832)
+  })
+
   it('gives one seed the same drill every time', () => {
     expect(schedule(7, 300_000)).toEqual(schedule(7, 300_000))
     expect(schedule(7, 300_000)).not.toEqual(schedule(8, 300_000))
