@@ -75,6 +75,8 @@ export function DrillScreen({ session, streak, dispatch, onQuit }: DrillScreenPr
 
   function tap(type: 'bait' | 'catch' | 'recover') {
     dispatch({ type, now: Date.now() })
+    // The button is about to go, and focus would fall back to the page.
+    timer.current?.focus()
   }
 
   return (

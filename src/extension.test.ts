@@ -68,6 +68,15 @@ it('wakes when the work lock ends, and counts it', async () => {
   expect(await loadStreak()).toMatchObject({ totalSessions: 1 })
 })
 
+it('sets a lost alarm again whenever Chrome starts it', async () => {
+  const now = await changeWork(work)
+  vi.resetModules()
+  await import('./background')
+  await vi.waitFor(() =>
+    expect(fake.chrome.alarms.create).toHaveBeenLastCalledWith('wake', { when: now!.endsAt }),
+  )
+})
+
 describe('blocked sites', () => {
   const visit = (id: number, url: string) => {
     fake.tabs.splice(0, fake.tabs.length, ...fake.tabs.filter((tab) => tab.id !== id), { id, windowId: 1, url })

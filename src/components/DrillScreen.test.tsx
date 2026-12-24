@@ -63,3 +63,11 @@ it('changes the tab along with a bait, and puts it back, also when you quit', ()
   unmount()
   expect([document.title, icon()]).toEqual(['Game', '/favicon.svg'])
 })
+
+it('keeps the keyboard on the timer after a tap, when the button goes away', () => {
+  render(screenOf(showing('stalledTimer')))
+  const button = screen.getByRole('button', { name: /Fix/ })
+  button.focus()
+  fireEvent.click(button)
+  expect(document.activeElement).toBe(screen.getByRole('timer'))
+})

@@ -1,10 +1,10 @@
 # Bait Block
 
-A short focus drill. A plant grows under a glass dome while you keep your eyes on it, and baits try to get you to click. It runs as a Chrome extension. A work lock for distracting sites is planned.
+A Chrome extension for staying with one thing. It has a short focus drill, where baits try to get you to click, and a work lock that keeps distracting sites away while you work.
 
 It is practice and friction, not treatment. "Bait Block" is a working name.
 
-## The drill so far
+## The drill
 
 - Pick 5, 7 or 10 minutes. After a 5 second warm-up the countdown starts.
 - Leave the baits alone. Clicking one dims the plant until you relight it.
@@ -15,7 +15,19 @@ It is practice and friction, not treatment. "Bait Block" is a working name.
 - Eye check, off by default, runs your camera during a drill. Looking away for more than 5 seconds costs the same as leaving, and a dot in the corner fills as those seconds run out. If the camera stops, the drill goes on without it.
 - A finished drill shows a round summary, asks for your next real action and counts towards a daily streak.
 
-The work lock is being built. The [design spec](docs/superpowers/specs/2026-12-12-bait-block-design.md) has the day-by-day order.
+## The work lock
+
+- Type your task and pick 25, 50 or 90 minutes.
+- YouTube, Reddit, Facebook, Instagram, TikTok and X are blocked. You can change the list between work locks.
+- The first two visits to a blocked site show your task, with "Back to work" or "Allow 2 minutes". From the third on, blocked sites stay blocked until the end.
+- A learning pass opens one YouTube video, if a judge finds it related to your task. You get 3 per work lock, and can overrule the judge once. When the video ends, the tab closes after a 60 second warning.
+- The judge is Chrome's built-in AI if you download it from the work lock page. Otherwise it matches words.
+- "Still on it?" arrives every 3 to 8 minutes, unless you turn it off.
+- A finished work lock counts for the streak, like a drill.
+
+History keeps your slips for 30 days: the site's name, the time and what you chose. For learning passes it also keeps the video's title and your reason. You can clear it.
+
+It cannot see your phone, other apps or other browsers. The designs are in [docs/superpowers/specs](docs/superpowers/specs).
 
 ## Use it in Chrome
 
@@ -26,9 +38,19 @@ npm run build
 
 1. Open `chrome://extensions` and turn on Developer mode.
 2. Press "Load unpacked" and pick the `dist` folder.
-3. Click the Bait Block icon to open the drill. Clicking it again goes back to the open drill.
+3. Click the Bait Block icon to open it. If you do not see the icon, look in the puzzle-piece menu and pin it.
 
-After a new build, press the reload arrow on the extension's card. It keeps your streak and settings on this computer. Chrome ties them to the folder's location, so moving the folder starts them over.
+After a new build, press the reload arrow on the extension's card. This closes its open pages.
+
+It keeps your streak and settings on this computer. Chrome ties them to the folder's location, so moving the folder starts them over.
+
+Everything stays on this computer. The only address the extension talks to is youtube.com, to read a video's title before it plays.
+
+| Permission | Why |
+|---|---|
+| Read your browsing history | See which site a tab is on during a work lock. Nothing is read or kept outside one |
+| Read and change data on youtube.com | Read a video's details, and notice when it ends |
+| Notifications | "Still on it?" and "Time is up" |
 
 ## Work on it
 
@@ -36,7 +58,7 @@ After a new build, press the reload arrow on the extension's card. It keeps your
 npm run dev
 ```
 
-This runs the drill as an ordinary page, with its own separate streak and settings.
+This runs the drill as an ordinary page, with its own separate streak and settings. The work lock counts down there but blocks nothing.
 
 ## Check it
 

@@ -10,9 +10,14 @@ async function openDrill() {
   const tabs = await chrome.runtime.getContexts({ contextTypes: ['TAB'] })
   const home = chrome.runtime.getURL('index.html')
   const open = tabs.find((tab) => tab.documentUrl?.startsWith(home))
-  if (!open) return chrome.tabs.create({ url: 'index.html' })
-  await chrome.tabs.update(open.tabId, { active: true })
-  await chrome.windows.update(open.windowId, { focused: true })
+  try {
+    if (!open) throw new Error('Not open')
+    await chrome.tabs.update(open.tabId, { active: true })
+    await chrome.windows.update(open.windowId, { focused: true })
+  } catch {
+    // Not open, or listed a moment longer than it was.
+    await chrome.tabs.create({ url: 'index.html' })
+  }
 }
 
 async function showHome() {
@@ -40,6 +45,8 @@ async function wake() {
   } else await chrome.alarms.clear('wake')
 }
 
+// Also on every start: an alarm is lost if this was stopped just before setting it.
+void wake()
 chrome.alarms.onAlarm.addListener(wake)
 chrome.runtime.onStartup.addListener(wake)
 chrome.runtime.onInstalled.addListener(wake)
