@@ -4,6 +4,9 @@ export const APP_NAME = 'Bait Block'
 export const DRILL_MINUTES = [5, 7, 10] as const
 export type DrillMinutes = (typeof DRILL_MINUTES)[number]
 export const DEFAULT_MINUTES: DrillMinutes = 5
+export const WORK_MINUTES = [25, 50, 90] as const
+export type WorkMinutes = (typeof WORK_MINUTES)[number]
+export const DEFAULT_WORK_MINUTES: WorkMinutes = 25
 export const WARMUP_MS = 5000
 // Leaving a drill is free for this long, then the round pauses and resilience drops.
 export const GRACE_MS = 5000

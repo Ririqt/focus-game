@@ -1,12 +1,14 @@
 import { FIRST_CLIMB, type Climb } from './schedule'
 import type { GameSession, Phase } from './session'
 import { NO_STREAK, recordDrill, type DailyStreak } from './streak'
+import type { WorkSession } from './work'
 
 const KEY = 'bait-block:session'
 const MUTE_KEY = 'bait-block:muted'
 const EYE_KEY = 'bait-block:eye-check'
 const STREAK_KEY = 'bait-block:streak'
 const CLIMB_KEY = 'bait-block:climb'
+export const WORK_KEY = 'bait-block:work'
 const RUNNING: Phase[] = ['warming', 'focused', 'baiting', 'interrupted']
 
 // The extension's own store, which its background worker can read too. Outside the extension
@@ -38,6 +40,11 @@ async function load(key: string) {
   }
 }
 
+// The page and the worker change the same things, so a read and its write are one turn.
+// Turns of one name never nest: the streak has a name of its own.
+const inTurn = <T>(name: string, job: () => Promise<T>): Promise<T> =>
+  globalThis.navigator?.locks ? navigator.locks.request(name, job).then((done) => done) : job()
+
 // Only a running drill is kept.
 export const saveSession = (session: GameSession) =>
   save(KEY, RUNNING.includes(session.phase) ? session : null)
@@ -66,12 +73,13 @@ export async function loadStreak(): Promise<DailyStreak> {
   return usable ? saved : NO_STREAK
 }
 
-// Reads before writing, so a second open tab cannot overwrite the count with an old one.
-export async function countDrill(at: number) {
-  const next = recordDrill(await loadStreak(), at)
-  await save(STREAK_KEY, next)
-  return next
-}
+// Counts any finished round, a drill or a work lock.
+export const countDrill = (at: number) =>
+  inTurn('streak', async () => {
+    const next = recordDrill(await loadStreak(), at)
+    await save(STREAK_KEY, next)
+    return next
+  })
 
 // Ranges of whole seconds, each at least 1 s and running low to high.
 const isClimb = (climb: unknown): climb is Climb =>
@@ -88,3 +96,30 @@ export async function loadClimb(): Promise<Climb> {
 }
 
 export const saveClimb = (climb: Climb) => save(CLIMB_KEY, climb)
+
+export async function loadWork(): Promise<WorkSession | null> {
+  const saved = await load(WORK_KEY)
+  const usable =
+    saved?.schemaVersion === 1 &&
+    typeof saved.task === 'string' &&
+    [saved.startedAt, saved.endsAt].every(Number.isFinite)
+  return usable ? saved : null
+}
+
+type WorkChange = (work: WorkSession | null) => WorkSession | null | Promise<WorkSession | null>
+
+export const changeWork = (change: WorkChange) =>
+  inTurn('work', async () => {
+    const before = await loadWork()
+    const after = await change(before)
+    if (after !== before) await save(WORK_KEY, after)
+    return after
+  })
+
+// A work lock that has ended counts once, whoever sees it first.
+export const settleWork = (now: number) =>
+  changeWork(async (work) => {
+    if (!work || work.counted || now < work.endsAt) return work
+    await countDrill(work.endsAt)
+    return { ...work, counted: true }
+  })

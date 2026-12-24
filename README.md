@@ -15,7 +15,7 @@ It is practice and friction, not treatment. "Bait Block" is a working name.
 - Eye check, off by default, runs your camera during a drill. Looking away for more than 5 seconds costs the same as leaving, and a dot in the corner fills as those seconds run out. If the camera stops, the drill goes on without it.
 - A finished drill shows a round summary, asks for your next real action and counts towards a daily streak.
 
-The work lock is not built yet. The [design spec](docs/superpowers/specs/2026-12-12-bait-block-design.md) has the day-by-day order.
+The work lock is being built. The [design spec](docs/superpowers/specs/2026-12-12-bait-block-design.md) has the day-by-day order.
 
 ## Use it in Chrome
 
@@ -28,7 +28,7 @@ npm run build
 2. Press "Load unpacked" and pick the `dist` folder.
 3. Click the Bait Block icon to open the drill. Clicking it again goes back to the open drill.
 
-After a new build, press the reload arrow on the extension's card. The extension only asks for storage, and it keeps your streak and settings on this computer. Chrome ties them to the folder's location, so moving the folder starts them over.
+After a new build, press the reload arrow on the extension's card. It keeps your streak and settings on this computer. Chrome ties them to the folder's location, so moving the folder starts them over.
 
 ## Work on it
 

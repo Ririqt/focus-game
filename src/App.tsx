@@ -2,6 +2,9 @@ import { useEffect, useReducer, useState } from 'react'
 import { DrillScreen } from './components/DrillScreen'
 import { EyeDot } from './components/EyeDot'
 import { IdleScreen } from './components/IdleScreen'
+import { SMALL } from './components/styles'
+import { WorkForm } from './components/WorkForm'
+import { WorkScreen } from './components/WorkScreen'
 import type { DrillMinutes } from './config'
 import { FIRST_CLIMB, type Climb } from './schedule'
 import {
@@ -13,12 +16,14 @@ import {
   type GameSession,
 } from './session'
 import { createSound } from './sound'
-import { countDrill, saveClimb, saveMuted, saveSession } from './storage'
+import { countDrill, loadStreak, saveClimb, saveMuted, saveSession } from './storage'
 import { NO_STREAK, streakLine, type DailyStreak } from './streak'
 import { useEyeCheck } from './useEyeCheck'
+import { useWork } from './useWork'
+import { startWork, type WorkSession } from './work'
 
 type Saved = { saved?: GameSession | null; muted?: boolean; streak?: DailyStreak; climb?: Climb }
-type AppProps = Saved & { eyeCheck?: boolean }
+type AppProps = Saved & { eyeCheck?: boolean; work?: WorkSession | null }
 
 function App({
   saved,
@@ -26,6 +31,7 @@ function App({
   streak: savedStreak = NO_STREAK,
   climb: savedClimb = FIRST_CLIMB,
   eyeCheck: savedEyeCheck = false,
+  work: savedWork = null,
 }: AppProps) {
   const [session, dispatch] = useReducer(sessionReducer, saved ?? IDLE_SESSION)
   const [returned, setReturned] = useState(false)
@@ -33,6 +39,9 @@ function App({
   const [streak, setStreak] = useState(savedStreak)
   const [climb, setClimb] = useState(savedClimb)
   const [sound] = useState(createSound)
+  const { work, now, setWork } = useWork(savedWork)
+  const [view, setView] = useState<'drill' | 'work'>(savedWork ? 'work' : 'drill')
+  const [task, setTask] = useState('')
   const running = isRunning(session.phase)
   const eyes = useEyeCheck(savedEyeCheck, running)
   const { awaySince } = eyes
@@ -86,6 +95,12 @@ function App({
     if (session.phase === 'completed') void countDrill(session.endsAt!).then(setStreak)
   }, [session.phase, session.endsAt])
 
+  // The worker may have counted a finished work lock, so the streak is read again.
+  const counted = work?.counted
+  useEffect(() => {
+    if (counted) void loadStreak().then(setStreak)
+  }, [counted])
+
   // Like the streak, the dewdrop level only moves when a drill is finished.
   useEffect(() => {
     if (session.phase === 'completed') void saveClimb(climbAfter(session))
@@ -111,26 +126,58 @@ function App({
     setReturned(true)
   }
 
+  function finish(nextTask: string) {
+    setTask(nextTask)
+    setWork(null)
+  }
+
+  const shownStreak = streak.totalSessions ? streakLine(streak) : undefined
+
   return (
     <main className="flex min-h-dvh items-center justify-center bg-slate-950 px-6 text-slate-100">
-      {session.phase === 'idle' ? (
+      {session.phase !== 'idle' ? (
+        <DrillScreen session={session} streak={streak} dispatch={dispatch} onQuit={quit} />
+      ) : view === 'drill' ? (
         <IdleScreen
           onStart={start}
           eyes={eyes}
           focusStart={returned || abandoned}
-          streak={streak.totalSessions ? streakLine(streak) : undefined}
+          streak={shownStreak}
           note={abandoned ? 'Your last drill was abandoned: you were away too long.' : undefined}
         />
+      ) : work ? (
+        <WorkScreen {...{ work, now }} onDone={() => finish('')} onNotYet={() => finish(work.task)} />
       ) : (
-        <DrillScreen session={session} streak={streak} dispatch={dispatch} onQuit={quit} />
+        <WorkForm
+          task={task}
+          streak={shownStreak}
+          onStart={(task, minutes) =>
+            setWork(startWork({ task, minutes, now: Date.now(), id: crypto.randomUUID() }))
+          }
+        />
       )}
       {running && <EyeDot awaySince={awaySince} problem={eyes.problem} />}
-      {/* Last in the page, so Tab still reaches the drill controls first. */}
+      {/* Last in the page, so Tab still reaches the controls of each screen first. */}
+      {session.phase === 'idle' && (
+        <nav className="fixed left-4 top-4 flex gap-2">
+          {(['drill', 'work'] as const).map((name) => (
+            <button
+              key={name}
+              type="button"
+              aria-pressed={view === name}
+              onClick={() => setView(name)}
+              className={SMALL}
+            >
+              {name === 'drill' ? 'Drill' : 'Work lock'}
+            </button>
+          ))}
+        </nav>
+      )}
       <button
         type="button"
         aria-pressed={muted}
         onClick={() => setMuted(!muted)}
-        className="fixed right-4 top-4 rounded-full border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:border-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 aria-pressed:border-slate-300 aria-pressed:bg-slate-300 aria-pressed:text-slate-950"
+        className={`fixed right-4 top-4 ${SMALL}`}
       >
         Mute
       </button>

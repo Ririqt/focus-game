@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { APP_NAME, DEFAULT_MINUTES, DRILL_MINUTES, type DrillMinutes } from '../config'
+import { LengthPicker } from './LengthPicker'
 
 interface IdleScreenProps {
   onStart: (minutes: DrillMinutes) => void
@@ -30,26 +31,7 @@ export function IdleScreen({ onStart, eyes, focusStart, note, streak }: IdleScre
         )}
       </div>
 
-      <fieldset className="w-full">
-        <legend className="mb-3 w-full text-center text-sm text-slate-400">Drill length</legend>
-        <div className="grid grid-cols-3 gap-3">
-          {DRILL_MINUTES.map((option) => (
-            <label key={option} className="relative cursor-pointer">
-              <input
-                type="radio"
-                name="minutes"
-                value={option}
-                checked={minutes === option}
-                onChange={() => setMinutes(option)}
-                className="peer sr-only"
-              />
-              <span className="block rounded-xl border border-slate-700 py-3 text-center text-slate-300 transition-colors peer-checked:border-emerald-400 peer-checked:bg-emerald-400/10 peer-checked:text-emerald-100 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-300 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-slate-950">
-                {option} min
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <LengthPicker legend="Drill length" options={DRILL_MINUTES} chosen={minutes} onChoose={setMinutes} />
 
       <div className="text-center">
         <button
