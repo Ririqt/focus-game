@@ -1,7 +1,9 @@
+import { askAi } from './ai'
 import type { Video } from './video'
 
 export interface Verdict {
   related: boolean
+  by: 'ai' | 'words'
 }
 
 // Words that say nothing about a subject, the verbs of studying included.
@@ -28,6 +30,8 @@ function matchWords(task: string, { title, channel, description }: Video) {
   )
 }
 
-export async function judge(task: string, _reason: string, video: Video): Promise<Verdict> {
-  return { related: matchWords(task, video) }
+export async function judge(task: string, reason: string, video: Video): Promise<Verdict> {
+  const related = await askAi(task, reason, video)
+  if (related !== undefined) return { related, by: 'ai' }
+  return { related: matchWords(task, video), by: 'words' }
 }

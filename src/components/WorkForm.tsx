@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { DEFAULT_WORK_MINUTES, WORK_MINUTES, type WorkMinutes } from '../config'
 import { loadCheckIns, saveCheckIns } from '../storage'
+import { AiStatus } from './AiStatus'
 import { LengthPicker } from './LengthPicker'
 import { SiteList } from './SiteList'
 import { FIELD, PRIMARY } from './styles'
@@ -62,6 +63,7 @@ export function WorkForm({ task: lastTask, streak, onStart }: WorkFormProps) {
         </button>
       </form>
       <SiteList />
+      <AiStatus />
     </div>
   )
 }

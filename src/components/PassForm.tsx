@@ -20,7 +20,7 @@ export function PassForm({ work, slip, from, open }: PassFormProps) {
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
-  const [refused, setRefused] = useState<{ entry: string; videoId: string; title: string }>()
+  const [refused, setRefused] = useState<{ entry: string; videoId: string; text: string }>()
   const left = MAX_PASSES - work.passes.length
 
   async function play(videoId: string) {
@@ -34,7 +34,7 @@ export function PassForm({ work, slip, from, open }: PassFormProps) {
     if (latest?.passes.some((pass) => pass.videoId === videoId && pass.granted)) return play(videoId)
     const video = await readVideo(videoId)
     if (!video) return setProblem('That video could not be read. No pass was used.')
-    const { related } = await judge(work.task, reason, video)
+    const { related, by } = await judge(work.task, reason, video)
     const entry = crypto.randomUUID()
     const at = Date.now()
     let used = false
@@ -49,7 +49,8 @@ export function PassForm({ work, slip, from, open }: PassFormProps) {
     })
     if (!used) return setProblem('There is no pass left.')
     if (related) return play(videoId)
-    setRefused({ entry, videoId, title: video.title })
+    const who = by === 'ai' ? 'The AI judge says' : 'By its words,'
+    setRefused({ entry, videoId, text: `${who} "${video.title}" is not related to your task.` })
   }
 
   async function submit(event: FormEvent) {
@@ -112,7 +113,7 @@ export function PassForm({ work, slip, from, open }: PassFormProps) {
       )}
       <div role="alert" className="mt-4 text-sm text-amber-200">
         {problem}
-        {refused && `"${refused.title}" does not look related to your task.`}
+        {refused?.text}
       </div>
       {refused && !work.overrideUsed && (
         <button type="button" onClick={() => override(refused)} className={`${QUIET} mt-4`}>
