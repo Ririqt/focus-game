@@ -1,3 +1,4 @@
+import { checkTab, endAllowance } from './guard'
 import { settleWork, WORK_KEY } from './storage'
 import { isWorking } from './work'
 
@@ -23,9 +24,12 @@ chrome.action.onClicked.addListener(async () => {
 // due, then sets one alarm for the next moment that matters.
 async function wake() {
   const now = Date.now()
-  const work = await settleWork(now)
-  if (isWorking(work, now)) await chrome.alarms.create('wake', { when: work.endsAt })
-  else await chrome.alarms.clear('wake')
+  await settleWork(now)
+  const work = await endAllowance(now)
+  if (isWorking(work, now)) {
+    const when = Math.min(work.endsAt, work.allowed?.until ?? Infinity)
+    await chrome.alarms.create('wake', { when })
+  } else await chrome.alarms.clear('wake')
 }
 
 chrome.alarms.onAlarm.addListener(wake)
@@ -33,4 +37,15 @@ chrome.runtime.onStartup.addListener(wake)
 chrome.runtime.onInstalled.addListener(wake)
 chrome.storage.onChanged.addListener(async (changes) => {
   if (WORK_KEY in changes) await wake()
+})
+
+chrome.tabs.onUpdated.addListener(async (tabId, change) => {
+  if (change.url || change.status === 'loading') await checkTab(tabId)
+})
+// A tab that was open before the work lock is caught when it comes to the front.
+chrome.tabs.onActivated.addListener(({ tabId }) => checkTab(tabId))
+chrome.windows.onFocusChanged.addListener(async (windowId) => {
+  if (windowId < 0) return // Chrome itself lost the focus
+  const [tab] = await chrome.tabs.query({ active: true, windowId })
+  if (tab?.id) await checkTab(tab.id)
 })

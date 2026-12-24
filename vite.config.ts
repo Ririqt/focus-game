@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   build: {
     rolldownOptions: {
-      input: ['index.html', 'src/background.ts'],
+      input: ['index.html', 'block.html', 'src/background.ts'],
       output: {
         // The manifest names this file, so it cannot carry a hash.
         entryFileNames: ({ name }) =>

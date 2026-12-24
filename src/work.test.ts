@@ -1,22 +1,14 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { changeWork, loadStreak, loadWork, settleWork } from './storage'
-import { isWorking, startWork } from './work'
+import { beforeEach, expect, it } from 'vitest'
+import { DEFAULT_SITES } from './config'
+import { addSlip, answerSlip, changeWork, loadHistory, loadStreak, loadWork, settleWork } from './storage'
+import { fakeLocks } from './test/chrome'
+import { allowSite, blockedSite, cleanSite, isWorking, startWork } from './work'
 
 const START = new Date(2026, 11, 28, 9).getTime()
 const work = startWork({ task: 'Write chapter 2', minutes: 25, now: START, id: 'w' })
 const END = START + 25 * 60_000
 
-beforeEach(() => {
-  // Web Locks as the browser has them: one holder at a time for each name.
-  const last = new Map<string, Promise<unknown>>()
-  const request = (name: string, job: () => Promise<unknown>) => {
-    const turn = (last.get(name) ?? Promise.resolve()).then(job)
-    last.set(name, turn.catch(() => {}))
-    return turn
-  }
-  vi.stubGlobal('navigator', { locks: { request } })
-})
-afterEach(() => vi.unstubAllGlobals())
+beforeEach(fakeLocks)
 
 it('runs until its end', () => {
   expect(work).toMatchObject({ task: 'Write chapter 2', endsAt: END, counted: false })
@@ -44,4 +36,43 @@ it('makes changes one after another, so none is lost', async () => {
   const longer = () => changeWork((now) => now && { ...now, endsAt: now.endsAt + 1 })
   await Promise.all([longer(), longer(), longer()])
   expect(await loadWork()).toMatchObject({ endsAt: END + 3 })
+})
+
+it('matches a site and its subdomains, and nothing that only looks like it', () => {
+  const site = (url: string) => blockedSite(work, DEFAULT_SITES, url, START)
+  expect(site('https://www.youtube.com/watch?v=1')).toBe('youtube.com')
+  expect(site('http://YOUTUBE.com./')).toBe('youtube.com')
+  expect(site('https://x.com/home')).toBe('x.com')
+  const fine = ['https://netflix.com/', 'https://x.com.example.org/', 'https://example.org/?u=x.com']
+  for (const url of [...fine, 'chrome://newtab/', 'about:blank', 'nonsense', '']) expect(site(url)).toBeUndefined()
+})
+
+it('allows one site for 2 minutes, and no more after the third strike', () => {
+  const allowed = allowSite({ ...work, strikes: 2 }, 'x.com', START)
+  const site = (url: string, now: number) => blockedSite(allowed, DEFAULT_SITES, url, now)
+  expect(site('https://x.com/', START + 119_999)).toBeUndefined()
+  expect(site('https://x.com/', START + 120_000)).toBe('x.com')
+  expect(site('https://reddit.com/', START)).toBe('reddit.com')
+  const third = { ...work, strikes: 3 }
+  expect(allowSite(third, 'x.com', START)).toBe(third)
+  // Nor once the work lock is over.
+  expect(allowSite(work, 'x.com', END)).toBe(work)
+})
+
+it('reads a site out of whatever is typed', () => {
+  expect(cleanSite(' https://www.Example.com/some/page?x=1 ')).toBe('example.com')
+  expect(cleanSite('news.example.com')).toBe('news.example.com')
+  for (const bad of ['', 'youtube', 'two words', 'http://']) expect(cleanSite(bad)).toBeUndefined()
+})
+
+it('keeps what was chosen, for 30 days', async () => {
+  const DAY = 86_400_000
+  const slip = (id: string, at: number) => ({ id, at, site: 'x.com', choice: 'none' as const })
+  await addSlip(slip('old', Date.now() - 31 * DAY))
+  await addSlip(slip('a', Date.now() - 29 * DAY))
+  await addSlip(slip('b', Date.now()))
+  expect(await answerSlip('b', 'allowed')).toBe(true)
+  // The first answer stands.
+  expect(await answerSlip('b', 'back')).toBe(false)
+  expect((await loadHistory()).slips.map(({ id, choice }) => [id, choice])).toEqual([['a', 'none'], ['b', 'allowed']])
 })

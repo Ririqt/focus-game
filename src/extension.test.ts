@@ -1,78 +1,126 @@
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import manifest from '../public/manifest.json'
 import { APP_NAME } from './config'
-import { startWork } from './work'
+import { changeWork, loadHistory, loadStreak, loadWork } from './storage'
+import { fakeChrome, fakeLocks } from './test/chrome'
+import { allowSite, startWork } from './work'
 
-let click: () => Promise<void>
-let alarm: () => Promise<void>
-let changed: (changes: object) => Promise<void>
-let open: { tabId: number; windowId: number; documentUrl: string }[]
+let fake: ReturnType<typeof fakeChrome>
 const HOME = 'chrome-extension://id/index.html'
-const create = vi.fn(async () => void open.push({ tabId: 4, windowId: 2, documentUrl: HOME }))
-const setAlarm = vi.fn(async () => {})
-const clearAlarm = vi.fn(async () => {})
-const showTab = vi.fn(async () => {})
-const showWindow = vi.fn(async () => {})
+const work = () => startWork({ task: 'Read', minutes: 25, now: Date.now(), id: 'w' })
 
 beforeEach(async () => {
-  open = []
-  vi.clearAllMocks()
-  vi.stubGlobal('chrome', {
-    action: { onClicked: { addListener: (listener: typeof click) => (click = listener) } },
-    runtime: {
-      getContexts: async () => [...open],
-      getURL: (path: string) => `chrome-extension://id/${path}`,
-      onStartup: { addListener: () => {} },
-      onInstalled: { addListener: () => {} },
-    },
-    alarms: {
-      create: setAlarm,
-      clear: clearAlarm,
-      onAlarm: { addListener: (listener: typeof alarm) => (alarm = listener) },
-    },
-    storage: { onChanged: { addListener: (listener: typeof changed) => (changed = listener) } },
-    tabs: { create, update: showTab },
-    windows: { update: showWindow },
-  })
+  fake = fakeChrome()
+  fakeLocks()
   vi.resetModules()
   await import('./background')
 })
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 it('asks for little, and lets the page run WebAssembly but not eval', () => {
-  expect(manifest).toMatchObject({ manifest_version: 3, name: APP_NAME, permissions: ['storage', 'alarms'] })
+  expect(manifest).toMatchObject({ manifest_version: 3, name: APP_NAME })
+  expect(manifest.permissions).toEqual(['storage', 'alarms', 'tabs'])
   expect(manifest).not.toHaveProperty('host_permissions')
   const policy = manifest.content_security_policy.extension_pages
   expect(policy).toContain("script-src 'self' 'wasm-unsafe-eval';")
   expect(policy).toContain("connect-src 'self'")
 })
 
-it('opens the drill from the toolbar icon', async () => {
-  await click()
-  expect(create).toHaveBeenCalledExactlyOnceWith({ url: 'index.html' })
-})
+describe('the toolbar icon', () => {
+  it('opens the drill', async () => {
+    await fake.fire('click')
+    expect(fake.chrome.tabs.create).toHaveBeenCalledExactlyOnceWith({ url: 'index.html' })
+  })
 
-it('goes back to a drill that is already open', async () => {
-  open = [{ tabId: 5, windowId: 1, documentUrl: 'chrome-extension://id/block.html' }]
-  open.push({ tabId: 7, windowId: 3, documentUrl: HOME })
-  await click()
-  expect(create).not.toHaveBeenCalled()
-  expect(showTab).toHaveBeenCalledWith(7, { active: true })
-  expect(showWindow).toHaveBeenCalledWith(3, { focused: true })
-})
+  it('goes back to a drill that is already open, not to a reminder', async () => {
+    fake.contexts.push({ tabId: 5, windowId: 1, documentUrl: 'chrome-extension://id/block.html' })
+    fake.contexts.push({ tabId: 7, windowId: 3, documentUrl: HOME })
+    await fake.fire('click')
+    expect(fake.chrome.tabs.create).not.toHaveBeenCalled()
+    expect(fake.chrome.tabs.update).toHaveBeenCalledWith(7, { active: true })
+    expect(fake.chrome.windows.update).toHaveBeenCalledWith(3, { focused: true })
+  })
 
-it('opens one drill on a double click', async () => {
-  await Promise.all([click(), click()])
-  expect(create).toHaveBeenCalledOnce()
+  it('opens one drill on a double click', async () => {
+    await Promise.all([fake.fire('click'), fake.fire('click')])
+    expect(fake.chrome.tabs.create).toHaveBeenCalledOnce()
+  })
 })
 
 it('wakes when the work lock ends, and counts it', async () => {
-  const work = startWork({ task: 'Read', minutes: 25, now: Date.now(), id: 'w' })
-  const store = (saved: object) => localStorage.setItem('bait-block:work', JSON.stringify(saved))
-  store(work)
-  await changed({ 'bait-block:work': {} })
-  expect(setAlarm).toHaveBeenLastCalledWith('wake', { when: work.endsAt })
-  store({ ...work, endsAt: Date.now() })
-  await alarm()
-  expect(clearAlarm).toHaveBeenLastCalledWith('wake')
-  expect(localStorage.getItem('bait-block:streak')).toContain('"totalSessions":1')
+  const now = await changeWork(work)
+  await fake.fire('changed', { 'bait-block:work': {} })
+  expect(fake.chrome.alarms.create).toHaveBeenLastCalledWith('wake', { when: now!.endsAt })
+  await changeWork((now) => ({ ...now!, endsAt: Date.now() }))
+  await fake.fire('alarm')
+  expect(fake.chrome.alarms.clear).toHaveBeenLastCalledWith('wake')
+  expect(await loadStreak()).toMatchObject({ totalSessions: 1 })
+})
+
+describe('blocked sites', () => {
+  const visit = (id: number, url: string) => {
+    fake.tabs.splice(0, fake.tabs.length, ...fake.tabs.filter((tab) => tab.id !== id), { id, windowId: 1, url })
+    return fake.fire('updated', id, { url })
+  }
+  const urls = () => fake.tabs.map((tab) => tab.url)
+  const strikes = async () => (await loadWork())?.strikes
+
+  it('turns a visit into one strike, however often Chrome reports it', async () => {
+    await changeWork(work)
+    await Promise.all([
+      visit(1, 'https://www.youtube.com/watch?v=abc'),
+      fake.fire('activated', { tabId: 1 }),
+      fake.fire('updated', 1, { status: 'loading' }),
+    ])
+    expect(await strikes()).toBe(1)
+    const shown = new URL(urls()[0])
+    expect(shown.pathname).toBe('/block.html')
+    expect(shown.searchParams.get('from')).toBe('https://www.youtube.com/watch?v=abc')
+    const { slips } = await loadHistory()
+    expect(slips).toEqual([
+      { id: shown.searchParams.get('slip'), at: expect.any(Number), site: 'youtube.com', choice: 'none' },
+    ])
+  })
+
+  it('closes the door on the third visit', async () => {
+    await changeWork(work)
+    await visit(1, 'https://reddit.com/')
+    await visit(1, 'https://x.com/home')
+    await visit(1, 'https://reddit.com/r/all')
+    expect((await loadHistory()).slips.map((slip) => slip.choice)).toEqual(['none', 'none', 'blocked'])
+  })
+
+  it('leaves other sites alone, and everything outside a work lock', async () => {
+    await visit(1, 'https://www.youtube.com/')
+    await changeWork(work)
+    await visit(2, 'https://www.netflix.com/')
+    await changeWork((now) => ({ ...now!, endsAt: Date.now() - 1 }))
+    await visit(3, 'https://www.reddit.com/')
+    expect(urls().filter((url) => url.includes('block.html'))).toEqual([])
+    expect((await loadHistory()).slips).toEqual([])
+  })
+
+  it('lets one site through for 2 minutes, then sends all its tabs back as one strike', async () => {
+    vi.useFakeTimers()
+    await changeWork(work)
+    await visit(1, 'https://www.reddit.com/')
+    const until = Date.now() + 120_000
+    await changeWork((now) => allowSite(now!, 'reddit.com', Date.now()))
+    await visit(1, 'https://www.reddit.com/')
+    await visit(2, 'https://old.reddit.com/r/all')
+    await visit(3, 'https://example.com/')
+    expect(await strikes()).toBe(1)
+    await fake.fire('changed', { 'bait-block:work': {} })
+    expect(fake.chrome.alarms.create).toHaveBeenLastCalledWith('wake', { when: until })
+
+    vi.setSystemTime(until)
+    await fake.fire('alarm')
+    expect(urls().map((url) => url.includes('block.html'))).toEqual([true, true, false])
+    expect(await strikes()).toBe(2)
+    expect((await loadHistory()).slips).toHaveLength(2)
+    expect((await loadWork())!.allowed).toBeNull()
+  })
 })

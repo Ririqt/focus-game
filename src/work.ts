@@ -6,7 +6,12 @@ export interface WorkSession {
   startedAt: number
   endsAt: number
   counted: boolean // added to the streak
+  strikes: number // visits to blocked sites, all sites together
+  allowed: { site: string; until: number } | null
 }
+
+export const MAX_STRIKES = 3
+const ALLOW_MS = 120_000
 
 interface WorkStart {
   task: string
@@ -22,7 +27,39 @@ export const startWork = ({ task, minutes, now, id }: WorkStart): WorkSession =>
   startedAt: now,
   endsAt: now + minutes * 60_000,
   counted: false,
+  strikes: 0,
+  allowed: null,
 })
 
 export const isWorking = (work: WorkSession | null, now: number): work is WorkSession =>
   work !== null && now < work.endsAt
+
+// Which of the sites an address belongs to, if any: the site itself or one of its subdomains.
+export function siteOf(url: string, sites: string[]) {
+  if (!URL.canParse(url)) return undefined
+  const { protocol, hostname } = new URL(url)
+  if (!['http:', 'https:'].includes(protocol)) return undefined
+  const host = hostname.replace(/\.$/, '')
+  return sites.find((site) => host === site || host.endsWith(`.${site}`))
+}
+
+export function blockedSite(work: WorkSession, sites: string[], url: string, now: number) {
+  const site = siteOf(url, sites)
+  const { allowed } = work
+  return allowed && allowed.site === site && now < allowed.until ? undefined : site
+}
+
+// Unchanged when there is nothing left to allow, whatever a page still offers.
+export const allowSite = (work: WorkSession, site: string, now: number): WorkSession =>
+  isWorking(work, now) && work.strikes < MAX_STRIKES
+    ? { ...work, allowed: { site, until: now + ALLOW_MS } }
+    : work
+
+// "https://www.Example.com/page" and "example.com" are the same site.
+export function cleanSite(typed: string) {
+  const text = typed.trim()
+  const url = text.includes('://') ? text : `https://${text}`
+  if (!URL.canParse(url)) return undefined
+  const host = new URL(url).hostname.replace(/^www\./, '')
+  return host.includes('.') ? host : undefined
+}

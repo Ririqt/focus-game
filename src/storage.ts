@@ -1,3 +1,5 @@
+import { DEFAULT_SITES } from './config'
+import { recent, type History, type Slip, type SlipChoice } from './history'
 import { FIRST_CLIMB, type Climb } from './schedule'
 import type { GameSession, Phase } from './session'
 import { NO_STREAK, recordDrill, type DailyStreak } from './streak'
@@ -8,6 +10,8 @@ const MUTE_KEY = 'bait-block:muted'
 const EYE_KEY = 'bait-block:eye-check'
 const STREAK_KEY = 'bait-block:streak'
 const CLIMB_KEY = 'bait-block:climb'
+const SITES_KEY = 'bait-block:sites'
+const HISTORY_KEY = 'bait-block:history'
 export const WORK_KEY = 'bait-block:work'
 const RUNNING: Phase[] = ['warming', 'focused', 'baiting', 'interrupted']
 
@@ -102,7 +106,7 @@ export async function loadWork(): Promise<WorkSession | null> {
   const usable =
     saved?.schemaVersion === 1 &&
     typeof saved.task === 'string' &&
-    [saved.startedAt, saved.endsAt].every(Number.isFinite)
+    [saved.startedAt, saved.endsAt, saved.strikes].every(Number.isFinite)
   return usable ? saved : null
 }
 
@@ -123,3 +127,35 @@ export const settleWork = (now: number) =>
     await countDrill(work.endsAt)
     return { ...work, counted: true }
   })
+
+export async function loadSites(): Promise<string[]> {
+  const saved = await load(SITES_KEY)
+  return Array.isArray(saved) && saved.every((site) => typeof site === 'string') ? saved : DEFAULT_SITES
+}
+
+export const saveSites = (sites: string[]) => save(SITES_KEY, sites)
+
+export async function loadHistory(): Promise<History> {
+  const saved = await load(HISTORY_KEY)
+  return recent({ slips: Array.isArray(saved?.slips) ? saved.slips : [] }, Date.now())
+}
+
+const changeHistory = (change: (history: History) => History) =>
+  inTurn('history', async () => save(HISTORY_KEY, change(await loadHistory())))
+
+export const addSlip = (slip: Slip) =>
+  changeHistory((history) => ({ ...history, slips: [...history.slips, slip] }))
+
+// Only the first answer to a reminder counts. Says whether this was it.
+export async function answerSlip(id: string, choice: SlipChoice) {
+  let first = false
+  await changeHistory((history) => ({
+    ...history,
+    slips: history.slips.map((slip) => {
+      if (slip.id !== id || slip.choice !== 'none') return slip
+      first = true
+      return { ...slip, choice }
+    }),
+  }))
+  return first
+}
