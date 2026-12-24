@@ -53,7 +53,7 @@ Early harvest and stalled timer are built first. The other three are stretch goa
 ### Sound
 
 - v1 has brown noise only; pink noise is left out.
-- Brown noise generated with Web Audio: `last = (last + 0.02 * white) / 1.02; out = last * 3.5`, in a crossfaded 10 s loop.
+- Brown noise generated with Web Audio: `last = (last + 0.02 * white) / 1.02; out = last * 3.5`, in a crossfaded 10 s loop. It plays through a 400 Hz low-pass at half level and fades in over 2 s, because at full strength it was heard as static (owner, 2026-12-24).
 - Completion chime: sine partials at 523.25, 783.99 and 1046.5 Hz, 120 ms apart, exponential decay over 2.5 s.
 - The `AudioContext` is created or resumed inside the Start click.
 

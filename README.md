@@ -11,7 +11,7 @@ It is practice and friction, not treatment. "Bait Block" is a working name.
 - Tap the dewdrops. Missing too many means no bloom.
 - Leaving for more than 5 seconds costs resilience, and after 60 seconds the drill is abandoned.
 - A reload keeps a running drill.
-- Brown noise plays during the drill and a chime marks the end. Mute is in the top corner.
+- Soft brown noise, a low rumble, plays during the drill and a chime marks the end. Mute is in the top corner.
 - Eye check, off by default, runs your camera during a drill. Looking away for more than 5 seconds costs the same as leaving, and a dot in the corner fills as those seconds run out. If the camera stops, the drill goes on without it.
 - A finished drill shows a round summary, asks for your next real action and counts towards a daily streak.
 

@@ -1,4 +1,16 @@
 const CHIME_HZ = [523.25, 783.99, 1046.5]
+// Small speakers play the hiss in the noise better than its depth, and then it sounds like static.
+const NOISE_CUTOFF_HZ = 400
+const NOISE_LEVEL = 0.5
+
+// A level that jumps is heard as a pop, so it slides.
+function fade(context: AudioContext, { gain }: GainNode, to: number, seconds: number) {
+  const now = context.currentTime
+  const from = gain.value
+  gain.cancelScheduledValues(now)
+  gain.setValueAtTime(from, now)
+  gain.linearRampToValueAtTime(to, now + seconds)
+}
 
 // Brown noise with `fade` extra samples folded back into its head, so the loop has no seam.
 export function brownNoise(length: number, fade: number, random = Math.random) {
@@ -22,7 +34,7 @@ export function createSound() {
   let context: AudioContext | undefined
   let master: GainNode
   let buffer: AudioBuffer | undefined
-  let noise: AudioBufferSourceNode | undefined
+  let noise: { source: AudioBufferSourceNode; level: GainNode } | undefined
   let wanted = false
   let muted = false
 
@@ -33,11 +45,20 @@ export function createSound() {
       buffer = context.createBuffer(1, 10 * rate, rate) // a 10 s loop
       buffer.getChannelData(0).set(brownNoise(buffer.length, rate)) // 1 s crossfade
     }
-    noise = context.createBufferSource()
-    noise.buffer = buffer
-    noise.loop = true
-    noise.connect(master)
-    noise.start()
+    const source = context.createBufferSource()
+    source.buffer = buffer
+    source.loop = true
+    const soften = context.createBiquadFilter()
+    soften.type = 'lowpass'
+    soften.frequency.value = NOISE_CUTOFF_HZ
+    const level = context.createGain()
+    level.gain.value = 0
+    source.connect(soften)
+    soften.connect(level)
+    level.connect(master)
+    source.start()
+    fade(context, level, NOISE_LEVEL, 2)
+    noise = { source, level }
   }
 
   return {
@@ -58,12 +79,14 @@ export function createSound() {
     setNoise(on: boolean) {
       wanted = on
       if (on) return play()
-      noise?.stop()
+      if (!context || !noise) return
+      fade(context, noise.level, 0, 0.3)
+      noise.source.stop(context.currentTime + 0.3)
       noise = undefined
     },
     setMuted(value: boolean) {
       muted = value
-      if (context) master.gain.value = value ? 0 : 1
+      if (context) fade(context, master, value ? 0 : 1, 0.05)
     },
     chime() {
       // A suspended context would hold the notes and play them at some later press.

@@ -231,9 +231,10 @@ describe('drill countdown', () => {
 
   // jsdom has no Web Audio. This one only records what is made, started and stopped.
   describe('sound', () => {
-    const sources: { loop: boolean; buffer?: { length: number }; on?: boolean }[] = []
+    const sources: { loop: boolean; buffer?: { length: number }; on?: boolean; stopAt?: number }[] = []
     const tones: { frequency: { value: number }; at?: number }[] = []
     const gains: { value: number }[] = []
+    const fades: { from: number; to: number; at: number }[] = []
     const node = { connect() {} }
 
     class FakeAudio {
@@ -245,13 +246,26 @@ describe('drill countdown', () => {
         return { length: length * channels, getChannelData: () => new Float32Array(length) }
       }
       createGain() {
-        const gain = { value: 1, setValueAtTime() {}, exponentialRampToValueAtTime() {} }
+        const gain = {
+          value: 1,
+          cancelScheduledValues() {},
+          setValueAtTime: (value: number) => (gain.value = value),
+          linearRampToValueAtTime(to: number, at: number) {
+            fades.push({ from: gain.value, to, at })
+            gain.value = to
+          },
+          exponentialRampToValueAtTime() {},
+        }
         gains.push(gain)
         return { ...node, gain }
       }
+      createBiquadFilter() {
+        return { ...node, type: '', frequency: { value: 0 } }
+      }
       createBufferSource() {
-        const source = { ...node, loop: false, on: false, start: () => {}, stop: () => {} }
-        Object.assign(source, { start: () => (source.on = true), stop: () => (source.on = false) })
+        const source = { ...node, loop: false, on: false, stopAt: 0, start: () => {}, stop: () => {} }
+        const stop = (stopAt = 0) => Object.assign(source, { on: false, stopAt })
+        Object.assign(source, { start: () => (source.on = true), stop })
         sources.push(source)
         return source
       }
@@ -264,7 +278,7 @@ describe('drill countdown', () => {
     }
 
     beforeEach(() => {
-      sources.length = tones.length = gains.length = 0
+      sources.length = tones.length = gains.length = fades.length = 0
       vi.stubGlobal('AudioContext', FakeAudio)
       vi.useFakeTimers()
     })
@@ -284,6 +298,19 @@ describe('drill countdown', () => {
       expect(playing()).toHaveLength(1)
       fireEvent.click(screen.getByRole('button', { name: 'Quit' }))
       expect(playing()).toHaveLength(0)
+    })
+
+    it('never cuts the noise in or out, which would pop', () => {
+      render(<App />)
+      fireEvent.click(start())
+      expect(fades).toEqual([{ from: 0, to: expect.any(Number), at: 2 }])
+      const level = fades[0].to
+      fireEvent.click(mute())
+      fireEvent.click(mute())
+      expect(fades.slice(1)).toEqual([{ from: 1, to: 0, at: 0.05 }, { from: 0, to: 1, at: 0.05 }])
+      fireEvent.click(screen.getByRole('button', { name: 'Quit' }))
+      expect(fades[3]).toEqual({ from: level, to: 0, at: 0.3 })
+      expect(sources[0].stopAt).toBe(0.3)
     })
 
     it('swaps the noise for one chime when the drill completes', () => {
