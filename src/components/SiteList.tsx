@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { cleanSite } from '../sites'
 import { loadSites, saveSites } from '../storage'
-import { cleanSite } from '../work'
 import { FIELD, SMALL } from './styles'
 
 export function SiteList() {

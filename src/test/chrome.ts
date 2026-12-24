@@ -19,6 +19,7 @@ export function fakeChrome() {
     runtime: {
       getContexts: async () => [...contexts],
       getURL: (path: string) => `chrome-extension://id/${path}`,
+      onMessage: event('message'),
       onStartup: event('startup'),
       onInstalled: event('installed'),
     },

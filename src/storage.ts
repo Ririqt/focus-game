@@ -1,5 +1,5 @@
 import { DEFAULT_SITES } from './config'
-import { recent, type History, type Slip, type SlipChoice } from './history'
+import { recent, type History, type PassUse, type Slip, type SlipChoice } from './history'
 import { FIRST_CLIMB, type Climb } from './schedule'
 import type { GameSession, Phase } from './session'
 import { NO_STREAK, recordDrill, type DailyStreak } from './streak'
@@ -142,13 +142,14 @@ export const loadCheckIns = async () => (await load(CHECK_INS_KEY)) !== false
 
 export async function loadHistory(): Promise<History> {
   const saved = await load(HISTORY_KEY)
-  return recent({ slips: Array.isArray(saved?.slips) ? saved.slips : [] }, Date.now())
+  const list = (name: keyof History) => (Array.isArray(saved?.[name]) ? saved[name] : [])
+  return recent({ slips: list('slips'), passes: list('passes') }, Date.now())
 }
 
 const changeHistory = (change: (history: History) => History) =>
   inTurn('history', async () => save(HISTORY_KEY, change(await loadHistory())))
 
-export const clearHistory = () => changeHistory(() => ({ slips: [] }))
+export const clearHistory = () => changeHistory(() => ({ slips: [], passes: [] }))
 
 export const addSlip = (slip: Slip) =>
   changeHistory((history) => ({ ...history, slips: [...history.slips, slip] }))
@@ -166,3 +167,12 @@ export async function answerSlip(id: string, choice: SlipChoice) {
   }))
   return first
 }
+
+export const addPass = (pass: PassUse) =>
+  changeHistory((history) => ({ ...history, passes: [...history.passes, pass] }))
+
+export const overrideInHistory = (id: string) =>
+  changeHistory((history) => ({
+    ...history,
+    passes: history.passes.map((pass) => (pass.id === id ? { ...pass, verdict: 'overridden' } : pass)),
+  }))

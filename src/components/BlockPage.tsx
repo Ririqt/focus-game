@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
 import type { Slip } from '../history'
 import { formatClock } from '../session'
+import { siteOf } from '../sites'
 import { answerSlip, changeWork, loadHistory, settleWork } from '../storage'
 import { closeTab } from '../tabs'
-import { allowSite, isWorking, MAX_STRIKES, siteOf, type WorkSession } from '../work'
+import { allowSite, isWorking, MAX_STRIKES, type WorkSession } from '../work'
+import { PassForm } from './PassForm'
+import { Shell } from './Shell'
 import { PRIMARY, QUIET } from './styles'
 
 interface Seen {
@@ -85,17 +88,7 @@ export function BlockPage({ search, open }: BlockPageProps) {
           </button>
         )}
       </div>
+      {siteOf(address, ['youtube.com']) && <PassForm work={work} slip={id} from={from} open={open} />}
     </Shell>
-  )
-}
-
-function Shell({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <main className="flex min-h-dvh flex-col items-center justify-center bg-slate-950 px-6 py-12 text-slate-100">
-      <div className="flex w-full max-w-md flex-col items-center gap-8 text-center">
-        <h1 className="text-lg text-slate-300">{title}</h1>
-        {children}
-      </div>
-    </main>
   )
 }

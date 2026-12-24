@@ -1,4 +1,4 @@
-import { checkTab, endAllowance } from './guard'
+import { checkTab, endAllowance, endVideo } from './guard'
 import { sendNotices } from './notices'
 import { settleWork, WORK_KEY } from './storage'
 import { isWorking } from './work'
@@ -56,4 +56,7 @@ chrome.windows.onFocusChanged.addListener(async (windowId) => {
   if (windowId < 0) return // Chrome itself lost the focus
   const [tab] = await chrome.tabs.query({ active: true, windowId })
   if (tab?.id) await checkTab(tab.id)
+})
+chrome.runtime.onMessage.addListener(async (message, { tab }) => {
+  if (message?.type === 'videoEnded' && tab?.id) await endVideo(tab.id, message.seconds)
 })

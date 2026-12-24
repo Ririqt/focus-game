@@ -1,3 +1,6 @@
+import { siteOf } from './sites'
+import { videoIdOf } from './video'
+
 // The work lock. See docs/superpowers/specs/2026-12-24-work-lock-design.md.
 export interface WorkSession {
   schemaVersion: 1
@@ -11,9 +14,19 @@ export interface WorkSession {
   checkIns: boolean
   nextCheckAt: number | null // null when no more are coming
   told: boolean // that the time is up
+  passes: Pass[]
+  overrideUsed: boolean
+}
+
+// One video, asked for. The seconds tell its end from the end of an ad.
+export interface Pass {
+  videoId: string
+  seconds: number
+  granted: boolean
 }
 
 export const MAX_STRIKES = 3
+export const MAX_PASSES = 3
 const ALLOW_MS = 120_000
 
 interface WorkStart {
@@ -42,23 +55,17 @@ export const startWork = ({ task, minutes, now, id, checkIns }: WorkStart): Work
   checkIns,
   nextCheckAt: checkIns ? nextCheck(now, now + minutes * 60_000) : null,
   told: false,
+  passes: [],
+  overrideUsed: false,
 })
 
 export const isWorking = (work: WorkSession | null, now: number): work is WorkSession =>
   work !== null && now < work.endsAt
 
-// Which of the sites an address belongs to, if any: the site itself or one of its subdomains.
-export function siteOf(url: string, sites: string[]) {
-  if (!URL.canParse(url)) return undefined
-  const { protocol, hostname } = new URL(url)
-  if (!['http:', 'https:'].includes(protocol)) return undefined
-  const host = hostname.replace(/\.$/, '')
-  return sites.find((site) => host === site || host.endsWith(`.${site}`))
-}
-
 export function blockedSite(work: WorkSession, sites: string[], url: string, now: number) {
   const site = siteOf(url, sites)
   const { allowed } = work
+  if (passFor(work, url)) return undefined
   return allowed && allowed.site === site && now < allowed.until ? undefined : site
 }
 
@@ -68,11 +75,26 @@ export const allowSite = (work: WorkSession, site: string, now: number): WorkSes
     ? { ...work, allowed: { site, until: now + ALLOW_MS } }
     : work
 
-// "https://www.Example.com/page" and "example.com" are the same site.
-export function cleanSite(typed: string) {
-  const text = typed.trim()
-  const url = text.includes('://') ? text : `https://${text}`
-  if (!URL.canParse(url)) return undefined
-  const host = new URL(url).hostname.replace(/^www\./, '')
-  return host.includes('.') ? host : undefined
+// The granted pass that covers an address, if any.
+export function passFor({ passes }: WorkSession, url: string) {
+  const id = videoIdOf(url)
+  return passes.find((pass) => pass.granted && pass.videoId === id)
+}
+
+// Asking uses a pass up, whatever the answer.
+export const takePass = (
+  work: WorkSession,
+  video: Omit<Pass, 'granted'>,
+  granted: boolean,
+  now: number,
+): WorkSession =>
+  isWorking(work, now) && work.passes.length < MAX_PASSES
+    ? { ...work, passes: [...work.passes, { ...video, granted }] }
+    : work
+
+export function overridePass(work: WorkSession, videoId: string, now: number): WorkSession {
+  const refused = work.passes.find((pass) => pass.videoId === videoId && !pass.granted)
+  if (!refused || work.overrideUsed || !isWorking(work, now)) return work
+  const passes = work.passes.map((pass) => (pass === refused ? { ...pass, granted: true } : pass))
+  return { ...work, passes, overrideUsed: true }
 }

@@ -1,8 +1,9 @@
 import { beforeEach, expect, it } from 'vitest'
 import { DEFAULT_SITES } from './config'
+import { cleanSite } from './sites'
 import { addSlip, answerSlip, changeWork, loadHistory, loadStreak, loadWork, settleWork } from './storage'
 import { fakeLocks } from './test/chrome'
-import { allowSite, blockedSite, cleanSite, isWorking, nextCheck, startWork } from './work'
+import { allowSite, blockedSite, isWorking, nextCheck, overridePass, startWork, takePass } from './work'
 
 const START = new Date(2026, 11, 28, 9).getTime()
 const work = startWork({ task: 'Write chapter 2', minutes: 25, now: START, id: 'w', checkIns: false })
@@ -82,4 +83,16 @@ it('checks in after 3 to 8 minutes, and not past the end', () => {
   expect(nextCheck(START, END, 0)).toBe(START + 3 * MINUTE)
   expect(nextCheck(START, END, 0.999999)).toBeLessThanOrEqual(START + 8 * MINUTE)
   expect(nextCheck(END - 3 * MINUTE, END, 0)).toBeNull()
+})
+
+it('gives 3 passes, granted or not, and one override', () => {
+  const video = (videoId: string) => ({ videoId, seconds: 60 })
+  const one = takePass(work, video('a'), false, START)
+  const two = takePass(one, video('b'), false, START)
+  const fixed = overridePass(two, 'a', START)
+  expect(fixed.passes.map((pass) => pass.granted)).toEqual([true, false])
+  expect(overridePass(fixed, 'b', START)).toBe(fixed)
+  const three = takePass(fixed, video('c'), true, START)
+  expect(takePass(three, video('d'), true, START)).toBe(three)
+  expect(takePass(work, video('a'), true, END)).toBe(work)
 })

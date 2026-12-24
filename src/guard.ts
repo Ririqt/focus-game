@@ -1,5 +1,6 @@
+import { siteOf } from './sites'
 import { addSlip, changeWork, loadSites } from './storage'
-import { blockedSite, isWorking, MAX_STRIKES, siteOf, type WorkSession } from './work'
+import { blockedSite, isWorking, MAX_STRIKES, passFor, type WorkSession } from './work'
 
 type Tab = chrome.tabs.Tab
 
@@ -38,4 +39,19 @@ export const endAllowance = (now: number) =>
     const tabs = (await chrome.tabs.query({})).filter((tab) => siteOf(addressOf(tab), [site]))
     const ended = { ...work, allowed: null }
     return tabs.length ? remind(ended, site, tabs, now) : ended
+  })
+
+const CLOSING_MS = 60_000
+
+// The tab leaves YouTube at once, so the next video cannot start by itself.
+export const endVideo = (tabId: number, seconds: number) =>
+  changeWork(async (work) => {
+    const now = Date.now()
+    if (!isWorking(work, now)) return work
+    const tab = await chrome.tabs.get(tabId).catch(() => undefined)
+    const pass = tab && passFor(work, addressOf(tab))
+    if (!pass || seconds < pass.seconds - 5) return work
+    const url = chrome.runtime.getURL(`block.html?closes=${now + CLOSING_MS}`)
+    await chrome.tabs.update(tabId, { url }).catch(() => {})
+    return work
   })

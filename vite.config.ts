@@ -6,11 +6,11 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   build: {
     rolldownOptions: {
-      input: ['index.html', 'block.html', 'src/background.ts'],
+      input: ['index.html', 'block.html', 'src/background.ts', 'src/youtube.ts'],
       output: {
-        // The manifest names this file, so it cannot carry a hash.
+        // The manifest names these files, so they cannot carry a hash.
         entryFileNames: ({ name }) =>
-          name === 'background' ? 'background.js' : 'assets/[name]-[hash].js',
+          ['background', 'youtube'].includes(name) ? '[name].js' : 'assets/[name]-[hash].js',
       },
     },
   },

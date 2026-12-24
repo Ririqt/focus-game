@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { addSlip, changeWork, loadHistory, loadWork } from '../storage'
 import { fakeChrome, fakeLocks } from '../test/chrome'
 import { startWork } from '../work'
 import { BlockPage } from './BlockPage'
+import { ClosingPage } from './ClosingPage'
 
 let fake: ReturnType<typeof fakeChrome>
 const open = vi.fn()
@@ -27,11 +28,11 @@ async function press(name: string) {
   fireEvent.click(button(name)!)
   await settle()
 }
-async function show(strikes: number, from = FROM) {
+async function show(strikes: number, from = FROM, site = 'reddit.com') {
   const work = startWork({ task: 'Write chapter 2', minutes: 25, now: Date.now(), id: 'w', checkIns: false })
   await changeWork(() => ({ ...work, strikes }))
-  await addSlip({ id: 's', at: Date.now(), site: 'reddit.com', choice: strikes > 2 ? 'blocked' : 'none' })
-  render(<BlockPage search={`?${new URLSearchParams({ slip: 's', site: 'reddit.com', from })}`} open={open} />)
+  await addSlip({ id: 's', at: Date.now(), site, choice: strikes > 2 ? 'blocked' : 'none' })
+  render(<BlockPage search={`?${new URLSearchParams({ slip: 's', site, from })}`} open={open} />)
   await settle()
 }
 const choice = async () => (await loadHistory()).slips[0].choice
@@ -85,4 +86,66 @@ it('only ever opens the site it was made for', async () => {
   await show(1, 'javascript:alert(1)')
   await press('Allow 2 minutes')
   expect(open).toHaveBeenCalledExactlyOnceWith('https://reddit.com/')
+})
+
+describe('learning pass', () => {
+  const VIDEO = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+  const reads = (title: string) =>
+    vi.stubGlobal('fetch', async () =>
+      new Response(`"videoDetails":{"videoId":"dQw4w9WgXcQ","title":"${title}","lengthSeconds":"60","shortDescription":"","author":"A"}`))
+  const type = (name: string, value: string) =>
+    fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } })
+  async function ask(strikes = 1) {
+    await show(strikes, `${VIDEO}&list=PL1`, 'youtube.com')
+    type('Why do you need it?', 'For the outline')
+    await press('Ask for a pass')
+  }
+  const passes = async () => (await loadHistory()).passes.map(({ title, reason, verdict }) => [title, reason, verdict])
+
+  it('plays a related video by itself, even after the third strike', async () => {
+    reads('How to write a chapter')
+    await ask(3)
+    expect(open).toHaveBeenCalledExactlyOnceWith(VIDEO)
+    expect(await passes()).toEqual([['How to write a chapter', 'For the outline', 'related']])
+    expect((await loadWork())!.strikes).toBe(3)
+  })
+
+  it('refuses an unrelated one, until you say the judge is wrong, once', async () => {
+    reads('Funny cats')
+    await ask()
+    expect(open).not.toHaveBeenCalled()
+    expect((await loadWork())!.passes).toEqual([{ videoId: 'dQw4w9WgXcQ', seconds: 60, granted: false }])
+    expect(await passes()).toEqual([['Funny cats', 'For the outline', 'unrelated']])
+    await press('The judge is wrong')
+    expect(open).toHaveBeenCalledExactlyOnceWith(VIDEO)
+    expect(await passes()).toEqual([['Funny cats', 'For the outline', 'overridden']])
+    expect(await choice()).toBe('pass')
+    // The one override is gone.
+    await press('Ask for a pass')
+    expect(button('The judge is wrong')).toBeNull()
+  })
+
+  it('uses no pass for a link or a video it cannot read', async () => {
+    vi.stubGlobal('fetch', async () => new Response('nothing'))
+    await ask()
+    expect(screen.getByRole('alert').textContent).toContain('could not be read')
+    type('Video link', 'https://www.youtube.com/shorts/dQw4w9WgXcQ')
+    await press('Ask for a pass')
+    expect(screen.getByRole('alert').textContent).toContain('one video')
+    expect((await loadWork())!.passes).toEqual([])
+  })
+
+  it('is not offered on other sites, or once 3 are used', async () => {
+    await show(1)
+    expect(button('Ask for a pass')).toBeNull()
+  })
+
+  it('closes the tab 60 seconds after the video', async () => {
+    render(<ClosingPage closes={Date.now() + 60_000} />)
+    expect(screen.getByRole('timer').textContent).toBe('1:00')
+    await act(() => vi.advanceTimersByTimeAsync(59_000))
+    expect(fake.chrome.tabs.remove).not.toHaveBeenCalled()
+    await act(() => vi.advanceTimersByTimeAsync(3000))
+    expect(fake.chrome.tabs.remove).toHaveBeenCalledExactlyOnceWith(1)
+  })
 })

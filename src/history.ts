@@ -8,14 +8,25 @@ export interface Slip {
   choice: SlipChoice
 }
 
+// A learning pass. It keeps the title and the reason, so the choice can be looked at later.
+export interface PassUse {
+  id: string
+  at: number
+  title: string
+  reason: string
+  verdict: 'related' | 'unrelated' | 'overridden'
+}
+
 export interface History {
   slips: Slip[]
+  passes: PassUse[]
 }
 
 const KEEP_MS = 30 * 86_400_000
 
-export const recent = ({ slips }: History, now: number): History => ({
+export const recent = ({ slips, passes }: History, now: number): History => ({
   slips: slips.filter((slip) => slip.at > now - KEEP_MS),
+  passes: passes.filter((pass) => pass.at > now - KEEP_MS),
 })
 
 // The one that comes up most; the earliest of them on a tie.

@@ -3,7 +3,7 @@ import manifest from '../public/manifest.json'
 import { APP_NAME } from './config'
 import { changeWork, loadHistory, loadStreak, loadWork } from './storage'
 import { fakeChrome, fakeLocks } from './test/chrome'
-import { allowSite, startWork } from './work'
+import { allowSite, startWork, takePass } from './work'
 
 let fake: ReturnType<typeof fakeChrome>
 const HOME = 'chrome-extension://id/index.html'
@@ -24,10 +24,10 @@ afterEach(() => {
 it('asks for little, and lets the page run WebAssembly but not eval', () => {
   expect(manifest).toMatchObject({ manifest_version: 3, name: APP_NAME })
   expect(manifest.permissions).toEqual(['storage', 'alarms', 'tabs', 'notifications'])
-  expect(manifest).not.toHaveProperty('host_permissions')
+  expect(manifest.host_permissions).toEqual(['https://www.youtube.com/*'])
   const policy = manifest.content_security_policy.extension_pages
   expect(policy).toContain("script-src 'self' 'wasm-unsafe-eval';")
-  expect(policy).toContain("connect-src 'self'")
+  expect(policy).toMatch(/connect-src 'self' https:\/\/www\.youtube\.com$/)
 })
 
 describe('the toolbar icon', () => {
@@ -123,6 +123,37 @@ describe('blocked sites', () => {
     expect(await strikes()).toBe(2)
     expect((await loadHistory()).slips).toHaveLength(2)
     expect((await loadWork())!.allowed).toBeNull()
+  })
+})
+
+describe('a video with a pass', () => {
+  const [VIDEO, OTHER] = ['dQw4w9WgXcQ', 'AAAAAAAAAAA'].map((id) => `https://www.youtube.com/watch?v=${id}`)
+  const ended = (seconds: number) =>
+    fake.fire('message', { type: 'videoEnded', seconds }, { tab: { id: 1 } })
+
+  beforeEach(async () => {
+    await changeWork((now) => takePass(now ?? work(), { videoId: 'dQw4w9WgXcQ', seconds: 213 }, true, Date.now()))
+    fake.tabs.push({ id: 1, windowId: 1, url: VIDEO })
+  })
+
+  it('plays, and when it ends the tab gets a 60 second warning, not a strike', async () => {
+    await fake.fire('updated', 1, { url: VIDEO })
+    // An ad in the same player ends long before the video could.
+    await ended(15)
+    expect(fake.tabs[0].url).toBe(VIDEO)
+    await ended(212.6)
+    const closes = Number(new URL(fake.tabs[0].url).searchParams.get('closes'))
+    expect(closes - Date.now()).toBeGreaterThan(59_000)
+    expect(closes - Date.now()).toBeLessThanOrEqual(60_000)
+    expect((await loadWork())!.strikes).toBe(0)
+  })
+
+  it('covers that video only', async () => {
+    fake.tabs[0].url = OTHER
+    await ended(213)
+    expect(fake.tabs[0].url).toBe(OTHER)
+    await fake.fire('updated', 1, { url: OTHER })
+    expect(fake.tabs[0].url).toContain('block.html?slip=')
   })
 })
 
