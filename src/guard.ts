@@ -1,4 +1,3 @@
-import { siteOf } from './sites'
 import { addSlip, changeWork, loadSites } from './storage'
 import { blockedSite, isWorking, MAX_STRIKES, passFor, type WorkSession } from './work'
 
@@ -36,8 +35,10 @@ export const endAllowance = (now: number) =>
   changeWork(async (work) => {
     if (!isWorking(work, now) || !work.allowed || now < work.allowed.until) return work
     const { site } = work.allowed
-    const tabs = (await chrome.tabs.query({})).filter((tab) => siteOf(addressOf(tab), [site]))
     const ended = { ...work, allowed: null }
+    const all = await chrome.tabs.query({})
+    // A video with a pass stays.
+    const tabs = all.filter((tab) => blockedSite(ended, [site], addressOf(tab), now))
     return tabs.length ? remind(ended, site, tabs, now) : ended
   })
 

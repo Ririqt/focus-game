@@ -45,6 +45,13 @@ describe('the toolbar icon', () => {
     expect(fake.chrome.windows.update).toHaveBeenCalledWith(3, { focused: true })
   })
 
+  it('opens a new one when the old tab has just been closed', async () => {
+    fake.contexts.push({ tabId: 7, windowId: 3, documentUrl: HOME })
+    fake.chrome.tabs.update.mockRejectedValueOnce(new Error('No tab with id: 7.'))
+    await fake.fire('click')
+    expect(fake.chrome.tabs.create).toHaveBeenCalledOnce()
+  })
+
   it('opens one drill on a double click', async () => {
     await Promise.all([fake.fire('click'), fake.fire('click')])
     expect(fake.chrome.tabs.create).toHaveBeenCalledOnce()
@@ -146,6 +153,15 @@ describe('a video with a pass', () => {
     expect(closes - Date.now()).toBeGreaterThan(59_000)
     expect(closes - Date.now()).toBeLessThanOrEqual(60_000)
     expect((await loadWork())!.strikes).toBe(0)
+  })
+
+  it('keeps playing when "Allow 2 minutes" runs out in another tab', async () => {
+    vi.useFakeTimers()
+    fake.tabs.push({ id: 2, windowId: 1, url: OTHER })
+    await changeWork((now) => allowSite(now!, 'youtube.com', Date.now()))
+    vi.setSystemTime(Date.now() + 120_000)
+    await fake.fire('alarm')
+    expect(fake.tabs.map((tab) => tab.url)).toEqual([VIDEO, expect.stringContaining('block.html?slip=')])
   })
 
   it('covers that video only', async () => {
