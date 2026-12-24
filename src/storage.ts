@@ -7,6 +7,7 @@ import type { WorkSession } from './work'
 
 const KEY = 'bait-block:session'
 const MUTE_KEY = 'bait-block:muted'
+const NOISE_KEY = 'bait-block:noise'
 const EYE_KEY = 'bait-block:eye-check'
 const STREAK_KEY = 'bait-block:streak'
 const CLIMB_KEY = 'bait-block:climb'
@@ -67,6 +68,8 @@ export async function loadSession(): Promise<GameSession | null> {
 
 export const saveMuted = (muted: boolean) => save(MUTE_KEY, muted)
 export const loadMuted = async () => (await load(MUTE_KEY)) === true
+export const saveNoise = (on: boolean) => save(NOISE_KEY, on)
+export const loadNoise = async () => (await load(NOISE_KEY)) === true
 export const saveEyeCheck = (on: boolean) => save(EYE_KEY, on)
 export const loadEyeCheck = async () => (await load(EYE_KEY)) === true
 

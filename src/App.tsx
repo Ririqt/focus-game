@@ -17,7 +17,7 @@ import {
   type GameSession,
 } from './session'
 import { createSound } from './sound'
-import { countDrill, loadStreak, saveClimb, saveMuted, saveSession } from './storage'
+import { countDrill, loadStreak, saveClimb, saveMuted, saveNoise, saveSession } from './storage'
 import { NO_STREAK, streakLine, type DailyStreak } from './streak'
 import { useEyeCheck } from './useEyeCheck'
 import { useWork } from './useWork'
@@ -26,11 +26,12 @@ import { startWork, type WorkSession } from './work'
 const VIEWS = { drill: 'Drill', work: 'Work lock', history: 'History' }
 type View = keyof typeof VIEWS
 type Saved = { saved?: GameSession | null; muted?: boolean; streak?: DailyStreak; climb?: Climb }
-type AppProps = Saved & { eyeCheck?: boolean; work?: WorkSession | null }
+type AppProps = Saved & { noise?: boolean; eyeCheck?: boolean; work?: WorkSession | null }
 
 function App({
   saved,
   muted: savedMuted = false,
+  noise: savedNoise = false,
   streak: savedStreak = NO_STREAK,
   climb: savedClimb = FIRST_CLIMB,
   eyeCheck: savedEyeCheck = false,
@@ -39,6 +40,7 @@ function App({
   const [session, dispatch] = useReducer(sessionReducer, saved ?? IDLE_SESSION)
   const [returned, setReturned] = useState(false)
   const [muted, setMuted] = useState(savedMuted)
+  const [noise, setNoise] = useState(savedNoise)
   const [streak, setStreak] = useState(savedStreak)
   const [climb, setClimb] = useState(savedClimb)
   const [sound] = useState(createSound)
@@ -76,18 +78,20 @@ function App({
     void saveMuted(muted)
   }, [sound, muted])
 
-  // Noise for as long as the drill is on screen. A restored drill had no Start click,
+  useEffect(() => void saveNoise(noise), [noise])
+
+  // Noise, if wanted, for as long as the drill is on screen. A restored drill had no Start click,
   // so any press may be the one that lets audio run.
   useEffect(() => {
     if (!running) return
-    const follow = () => sound.setNoise(!document.hidden)
+    const follow = () => sound.setNoise(noise && !document.hidden)
     follow()
     const stop = new AbortController()
     document.addEventListener('visibilitychange', follow, stop)
     document.addEventListener('pointerdown', sound.unlock, stop)
     document.addEventListener('keydown', sound.unlock, stop)
     return () => { stop.abort(); sound.setNoise(false) }
-  }, [running, sound])
+  }, [running, noise, sound])
 
   useEffect(() => {
     if (session.phase === 'completed') sound.chime()
@@ -144,6 +148,7 @@ function App({
         <IdleScreen
           onStart={start}
           eyes={eyes}
+          noise={{ on: noise, toggle: () => setNoise(!noise) }}
           focusStart={returned || abandoned}
           streak={shownStreak}
           note={abandoned ? 'Your last drill was abandoned: you were away too long.' : undefined}

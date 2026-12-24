@@ -6,7 +6,7 @@ import App from './App'
 import { APP_NAME } from './config'
 import { FIRST_CLIMB } from './schedule'
 import { IDLE_SESSION, sessionReducer } from './session'
-import { loadClimb, loadMuted, loadSession, loadStreak } from './storage'
+import { loadClimb, loadMuted, loadNoise, loadSession, loadStreak } from './storage'
 import { NO_STREAK, recordDrill } from './streak'
 
 const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name })
@@ -287,8 +287,23 @@ describe('drill countdown', () => {
     const playing = () => sources.filter((source) => source.on)
     const mute = () => screen.getByRole('button', { name: 'Mute' })
 
-    it('loops the noise from Start, but not while hidden or after Quit', () => {
+    it('plays no noise unless it is switched on, but still the chime', async () => {
       render(<App />)
+      const noise = screen.getByRole('switch', { name: 'Background noise' })
+      expect(noise.getAttribute('aria-checked')).toBe('false')
+      fireEvent.click(start())
+      expect(playing()).toHaveLength(0)
+      pass(306_000)
+      expect(tones).toHaveLength(3)
+      fireEvent.click(screen.getByRole('button', { name: 'Back to start' }))
+      fireEvent.click(screen.getByRole('switch', { name: 'Background noise' }))
+      expect(await loadNoise()).toBe(true)
+      fireEvent.click(start())
+      expect(playing()).toHaveLength(1)
+    })
+
+    it('loops the noise from Start, but not while hidden or after Quit', () => {
+      render(<App noise />)
       expect(gains).toHaveLength(0)
       fireEvent.click(start())
       expect(playing()).toMatchObject([{ loop: true, buffer: { length: 1000 } }])
@@ -301,7 +316,7 @@ describe('drill countdown', () => {
     })
 
     it('never cuts the noise in or out, which would pop', () => {
-      render(<App />)
+      render(<App noise />)
       fireEvent.click(start())
       expect(fades).toEqual([{ from: 0, to: expect.any(Number), at: 2 }])
       const level = fades[0].to
@@ -314,7 +329,7 @@ describe('drill countdown', () => {
     })
 
     it('swaps the noise for one chime when the drill completes', () => {
-      render(<App />)
+      render(<App noise />)
       fireEvent.click(start())
       pass(306_000)
       expect(playing()).toHaveLength(0)
@@ -323,7 +338,7 @@ describe('drill countdown', () => {
     })
 
     it('mutes everything, and starts the way it was remembered', async () => {
-      render(<App muted />)
+      render(<App noise muted />)
       expect(mute().getAttribute('aria-pressed')).toBe('true')
       fireEvent.click(start())
       expect(gains[0].value).toBe(0)
@@ -336,7 +351,7 @@ describe('drill countdown', () => {
     })
 
     it.each(['pointerDown', 'keyDown'] as const)('wakes a restored drill on %s', (press) => {
-      render(<App saved={savedDrill(1000)} />)
+      render(<App noise saved={savedDrill(1000)} />)
       expect(playing()).toHaveLength(0)
       fireEvent[press](document.body)
       expect(playing()).toHaveLength(1)
