@@ -35,7 +35,7 @@ export function AiStatus() {
       : `Downloading the AI judge: ${Math.round(loaded * 100)}%. Keep this page open.`
 
   return (
-    <div className="text-center text-sm text-slate-400">
+    <div className="text-center text-sm text-muted">
       <p role="status">{text}</p>
       {state === 'downloadable' && loaded === undefined && (
         <>

@@ -7,6 +7,7 @@ It is practice and friction, not treatment. "Bait Block" is a working name.
 ## The drill
 
 - Pick 5, 7 or 10 minutes. After a 5 second warm-up the countdown starts.
+- The plant grows under its dome while night turns to sunrise outside the glasshouse.
 - Leave the baits alone. Clicking one dims the plant until you relight it.
 - Tap the dewdrops. Missing too many means no bloom.
 - Leaving for more than 5 seconds costs resilience, and after 60 seconds the drill is abandoned.
@@ -24,6 +25,7 @@ It is practice and friction, not treatment. "Bait Block" is a working name.
 - A learning pass opens one YouTube video, if a judge finds it related to your task. You get 3 per work lock, and can overrule the judge once. When the video ends, the tab closes after a 60 second warning.
 - The judge is Chrome's built-in AI if you download it from the work lock page. Otherwise it matches words.
 - "Still on it?" arrives every 3 to 8 minutes, unless you turn it off.
+- The same plant grows with your work lock, and a blocked page shows how far it has come.
 - A finished work lock counts for the streak, like a drill.
 
 History keeps your slips for 30 days: the site's name, the time and what you chose. For learning passes it also keeps the video's title and your reason. You can clear it.

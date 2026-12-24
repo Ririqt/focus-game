@@ -26,14 +26,14 @@ export function SiteList() {
   }
 
   return (
-    <details className="w-full text-sm text-slate-400">
-      <summary className="cursor-pointer text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300">
+    <details className="w-full text-sm text-muted">
+      <summary className="cursor-pointer text-center hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-paper">
         {`Blocked sites (${sites.length})`}
       </summary>
-      <ul className="mt-4 divide-y divide-slate-800">
+      <ul className="mt-4 divide-y divide-edge/50">
         {sites.map((site) => (
           <li key={site} className="flex items-center justify-between gap-3 py-2">
-            <span className="min-w-0 text-slate-200 wrap-break-word">{site}</span>
+            <span className="min-w-0 text-paper wrap-break-word">{site}</span>
             <button
               type="button"
               aria-label={`Remove ${site}`}
@@ -58,7 +58,7 @@ export function SiteList() {
           Add
         </button>
       </form>
-      <p role="status" className="mt-2 text-amber-200">
+      <p role="status" className="mt-2 text-gold">
         {problem}
       </p>
     </details>

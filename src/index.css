@@ -1,5 +1,28 @@
 @import "tailwindcss";
 
+/* A glasshouse at night. Three colours have one job each: leaf is for actions, gold for baits
+   and warnings, dew for dewdrops. */
+@theme {
+  --color-night: #0b1a22;
+  --color-bench: #211612;
+  --color-edge: #6d5344;
+  --color-paper: #f3ebdf;
+  --color-muted: #c0b0a1;
+  --color-leaf: #93d36c;
+  --color-leaf-bright: #b3e58f;
+  --color-gold: #ffc94a;
+  --color-dew: #8fd6ff;
+  --font-dial: Bahnschrift, 'DIN Alternate', 'Segoe UI Variable Display', system-ui, sans-serif;
+  --animate-sway: sway 9s ease-in-out infinite alternate;
+  --animate-swell: swell 1s ease-in-out infinite alternate;
+  --animate-open: open 1.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+:root {
+  color-scheme: dark;
+  background: var(--color-bench);
+}
+
 /* Chrome shrinks the text of extension pages to 75%. */
 body {
   font-size: 1rem;
@@ -8,5 +31,26 @@ body {
 @keyframes fill {
   from {
     transform: scale(0);
+  }
+}
+
+@keyframes sway {
+  from {
+    transform: rotate(-0.7deg);
+  }
+  to {
+    transform: rotate(0.7deg);
+  }
+}
+
+@keyframes swell {
+  to {
+    transform: scale(1.2);
+  }
+}
+
+@keyframes open {
+  from {
+    transform: scale(0.15) rotate(-50deg);
   }
 }

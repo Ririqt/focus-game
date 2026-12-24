@@ -78,14 +78,14 @@ export function PassForm({ work, slip, from, open }: PassFormProps) {
   }
 
   return (
-    <section className="w-full border-t border-slate-800 pt-8">
-      <h2 className="text-slate-300">Need a video for this task?</h2>
-      <p className="mt-1 text-sm text-slate-400">
+    <section className="w-full mt-2 border-t border-edge/60 pt-6">
+      <h2 className="text-paper">Need a video for this task?</h2>
+      <p className="mt-1 text-sm text-muted">
         {left ? `Passes left: ${left}. Each one is for a single video.` : 'No passes left.'}
       </p>
       {left > 0 && (
         <form onSubmit={submit} className="mt-5 flex flex-col gap-4 text-left">
-          <label className="text-sm text-slate-400">
+          <label className="text-sm text-muted">
             Video link
             <input
               type="text"
@@ -95,7 +95,7 @@ export function PassForm({ work, slip, from, open }: PassFormProps) {
               className={`${FIELD} mt-2 text-base`}
             />
           </label>
-          <label className="text-sm text-slate-400">
+          <label className="text-sm text-muted">
             Why do you need it?
             <input
               type="text"
@@ -111,7 +111,7 @@ export function PassForm({ work, slip, from, open }: PassFormProps) {
           </button>
         </form>
       )}
-      <div role="alert" className="mt-4 text-sm text-amber-200">
+      <div role="alert" className="mt-4 text-sm text-gold">
         {problem}
         {refused?.text}
       </div>

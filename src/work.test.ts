@@ -3,7 +3,7 @@ import { DEFAULT_SITES } from './config'
 import { cleanSite } from './sites'
 import { addSlip, answerSlip, changeWork, loadHistory, loadStreak, loadWork, settleWork } from './storage'
 import { fakeLocks } from './test/chrome'
-import { allowSite, blockedSite, isWorking, nextCheck, overridePass, startWork, takePass } from './work'
+import { allowSite, blockedSite, isWorking, nextCheck, overridePass, startWork, takePass, workGrowth } from './work'
 
 const START = new Date(2026, 11, 28, 9).getTime()
 const work = startWork({ task: 'Write chapter 2', minutes: 25, now: START, id: 'w', checkIns: false })
@@ -95,4 +95,9 @@ it('gives 3 passes, granted or not, and one override', () => {
   const three = takePass(fixed, video('c'), true, START)
   expect(takePass(three, video('d'), true, START)).toBe(three)
   expect(takePass(work, video('a'), true, END)).toBe(work)
+})
+
+it('grows its plant with the time that has passed', () => {
+  const work = startWork({ task: 'Read', minutes: 25, now: 0, id: 'w', checkIns: false })
+  expect([-1, 0, 750_000, 1_500_000, 9e9].map((now) => workGrowth(work, now))).toEqual([0, 0, 0.5, 1, 1])
 })

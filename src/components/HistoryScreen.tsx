@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { worstHour, worstSite, type History, type PassUse, type SlipChoice } from '../history'
 import { clearHistory, loadHistory } from '../storage'
-import { QUIET } from './styles'
+import { Room } from './Room'
+import { QUIET, TITLE } from './styles'
 
 const CHOICES: Record<SlipChoice, string> = {
   none: 'No choice made',
@@ -39,60 +40,61 @@ export function HistoryScreen() {
   }
 
   return (
-    <div className="flex w-full max-w-sm flex-col items-center gap-8 py-20">
-      <h1 className="text-4xl font-light tracking-wide text-emerald-200">History</h1>
-      {slips.length + passes.length === 0 ? (
-        <p className="text-slate-400">No slips in the last 30 days.</p>
-      ) : (
-        <>
-          {slips.length > 0 && (
-            <dl className="grid w-full grid-cols-2 gap-6 text-center">
-              <Fact name="Worst site" value={worstSite(slips)} />
-              <Fact name="Worst time" value={worstHour(slips)} />
-            </dl>
-          )}
-          <ul className="w-full divide-y divide-slate-800">
-            {slips.toReversed().map((slip) => (
-              <Row key={slip.id} name={slip.site} at={slip.at} text={CHOICES[slip.choice]} />
-            ))}
-          </ul>
-          {passes.length > 0 && (
-            <section className="w-full">
-              <h2 className="text-center text-sm text-slate-400">Learning passes</h2>
-              <ul className="mt-2 divide-y divide-slate-800">
-                {passes.toReversed().map((pass) => (
-                  <Row
-                    key={pass.id}
-                    name={pass.title}
-                    at={pass.at}
-                    text={`${VERDICTS[pass.verdict]}. Your reason: ${pass.reason}`}
-                  />
-                ))}
-              </ul>
-            </section>
-          )}
-          <button type="button" onClick={clear} className={QUIET}>
-            {sure ? 'Clear it for good' : 'Clear history'}
-          </button>
-        </>
-      )}
-    </div>
+    <Room top={<h1 className={TITLE}>History</h1>}>
+      <div className="flex w-full max-w-md flex-col items-center gap-6">
+        {slips.length + passes.length === 0 ? (
+          <p className="text-muted">No slips in the last 30 days.</p>
+        ) : (
+          <>
+            {slips.length > 0 && (
+              <dl className="grid w-full grid-cols-2 rounded-2xl border border-edge/60 bg-black/20 px-4 py-4 text-center">
+                <Fact name="Worst site" value={worstSite(slips)} />
+                <Fact name="Worst time" value={worstHour(slips)} />
+              </dl>
+            )}
+            <ul className="w-full divide-y divide-edge/50">
+              {slips.toReversed().map((slip) => (
+                <Row key={slip.id} name={slip.site} at={slip.at} text={CHOICES[slip.choice]} />
+              ))}
+            </ul>
+            {passes.length > 0 && (
+              <section className="w-full">
+                <h2 className="text-center text-sm text-muted">Learning passes</h2>
+                <ul className="mt-2 divide-y divide-edge/50">
+                  {passes.toReversed().map((pass) => (
+                    <Row
+                      key={pass.id}
+                      name={pass.title}
+                      at={pass.at}
+                      text={`${VERDICTS[pass.verdict]}. Your reason: ${pass.reason}`}
+                    />
+                  ))}
+                </ul>
+              </section>
+            )}
+            <button type="button" onClick={clear} className={QUIET}>
+              {sure ? 'Clear it for good' : 'Clear history'}
+            </button>
+          </>
+        )}
+      </div>
+    </Room>
   )
 }
 
 const Row = ({ name, at, text }: { name: string; at: number; text: string }) => (
   <li className="py-3">
     <div className="flex justify-between gap-3">
-      <span className="min-w-0 text-slate-200 wrap-break-word">{name}</span>
-      <span className="shrink-0 text-sm text-slate-400">{when(at)}</span>
+      <span className="min-w-0 text-paper wrap-break-word">{name}</span>
+      <span className="shrink-0 text-sm text-muted">{when(at)}</span>
     </div>
-    <p className="text-sm text-slate-400 wrap-break-word">{text}</p>
+    <p className="text-sm text-muted wrap-break-word">{text}</p>
   </li>
 )
 
 const Fact = ({ name, value }: { name: string; value?: string }) => (
   <div>
-    <dt className="text-sm text-slate-400">{name}</dt>
-    <dd className="mt-1 text-lg text-emerald-100 wrap-break-word">{value}</dd>
+    <dt className="text-sm text-muted">{name}</dt>
+    <dd className="mt-1 font-dial text-xl text-leaf-bright wrap-break-word">{value}</dd>
   </div>
 )

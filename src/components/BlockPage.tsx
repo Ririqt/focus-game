@@ -63,7 +63,7 @@ export function BlockPage({ search, open }: BlockPageProps) {
 
   if (!isWorking(work, now))
     return (
-      <Shell title="The work lock is over.">
+      <Shell title="The work lock is over." work={work} now={now}>
         <button type="button" onClick={() => open(address)} className={QUIET}>
           {`Open ${site}`}
         </button>
@@ -72,9 +72,9 @@ export function BlockPage({ search, open }: BlockPageProps) {
 
   const locked = work.strikes >= MAX_STRIKES
   return (
-    <Shell title={locked ? `${site} is blocked until the work lock ends.` : 'You are working on'}>
-      <p className="w-full text-3xl text-emerald-200 wrap-break-word">{work.task}</p>
-      <p className="text-slate-400">
+    <Shell title={locked ? `${site} is blocked until the work lock ends.` : 'You are working on'} work={work} now={now}>
+      <p className="w-full text-4xl text-leaf-bright wrap-break-word">{work.task}</p>
+      <p className="text-muted">
         {id
           ? `Visit ${work.strikes} to a blocked site. `
           : `${site} was already open. You can open it again from here when the work lock ends. `}

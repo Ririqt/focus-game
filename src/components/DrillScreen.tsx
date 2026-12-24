@@ -14,7 +14,9 @@ import {
 import type { DailyStreak } from '../streak'
 import { useTabBait } from '../useTabBait'
 import { Plant } from './Plant'
+import { Room } from './Room'
 import { RoundSummary } from './RoundSummary'
+import { BAIT, DIAL, PRIMARY, QUIET } from './styles'
 
 function baitLabel({ kind, expiresAt }: BaitEvent, now: number) {
   switch (kind) {
@@ -65,12 +67,12 @@ export function DrillScreen({ session, streak, dispatch, onQuit }: DrillScreenPr
   const drop = activeDewdrop(session)
   const place = random(session.seed + (drop?.at ?? 0))
   const offer = dimmed
-    ? { type: 'recover' as const, key: 'recover', label: 'Relight the plant', color: 'bg-emerald-400' }
+    ? { type: 'recover' as const, key: 'recover', label: 'Relight the plant', style: PRIMARY }
     : bait && {
         type: 'bait' as const,
         key: bait.id,
         label: baitLabel(bait, session.lastSeenAt),
-        color: 'bg-amber-300',
+        style: BAIT,
       }
 
   function tap(type: 'bait' | 'catch' | 'recover') {
@@ -79,61 +81,56 @@ export function DrillScreen({ session, streak, dispatch, onQuit }: DrillScreenPr
     timer.current?.focus()
   }
 
-  return (
-    <div className="flex w-full max-w-sm flex-col items-center gap-6">
-      <div className="relative">
-        <Plant growth={session.growth} seed={session.seed} dim={dimmed} noBloom={missed !== null} />
-        {drop && (
-          <button
-            type="button"
-            aria-label="Catch dewdrop"
-            onClick={() => tap('catch')}
-            style={{ left: `${30 + place() * 40}%`, top: `${25 + place() * 45}%` }}
-            className="absolute grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-200"
-          >
-            <span className="size-5 rounded-full bg-sky-300 ring-4 ring-sky-300/30 motion-safe:animate-pulse" />
-          </button>
-        )}
-      </div>
-
-      <div
-        ref={timer}
-        role="timer"
-        tabIndex={-1}
-        className="rounded-2xl px-6 text-7xl font-light tabular-nums text-emerald-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
-      >
-        {warming
-          ? Math.ceil(warmupRemainingMs(session) / 1000)
-          : formatClock(remainingMs(clock))}
-      </div>
-
-      <p role="status" className="text-center text-lg text-slate-400">
-        {message}
-      </p>
-
-      {completed && <RoundSummary session={session} streak={streak} />}
-      {/* A fixed slot, so Quit never moves under a finger when a bait appears. */}
-      <div className={completed ? 'hidden' : 'flex h-16 items-center'}>
-        {offer && (
-          // Keyed, so a new button never inherits focus and a held Enter cannot click it.
-          <button
-            key={offer.key}
-            type="button"
-            onClick={() => tap(offer.type)}
-            className={`${offer.color} max-w-xs rounded-full px-8 py-3 leading-tight font-medium text-slate-950 tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-100`}
-          >
-            {offer.label}
-          </button>
-        )}
-      </div>
-
-      <button
-        type="button"
-        onClick={onQuit}
-        className="rounded-full border border-slate-700 px-8 py-3 text-slate-300 transition-colors hover:border-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
-      >
-        {completed ? 'Back to start' : 'Quit'}
-      </button>
+  const plant = (
+    <div className="relative size-full">
+      <Plant growth={session.growth} seed={session.seed} dim={dimmed} noBloom={missed !== null} />
+      {drop && (
+        <button
+          type="button"
+          aria-label="Catch dewdrop"
+          onClick={() => tap('catch')}
+          style={{ left: `${30 + place() * 40}%`, top: `${25 + place() * 45}%` }}
+          className="absolute grid size-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-paper"
+        >
+          <span className="size-7 rounded-full bg-[radial-gradient(circle_at_35%_28%,#fff_0_14%,var(--color-dew)_38%,#2f8fd0_85%)] shadow-[0_0_0_2px_#0b1a22,0_0_18px_6px_#8fd6ffaa] motion-safe:animate-swell" />
+        </button>
+      )}
     </div>
+  )
+
+  return (
+    <Room light={session.growth} dim={dimmed} object={plant}>
+      <div className="flex w-full max-w-md flex-col items-center gap-3">
+        <div ref={timer} role="timer" tabIndex={-1} className={completed ? `${DIAL} text-5xl` : DIAL}>
+          {warming
+            ? Math.ceil(warmupRemainingMs(session) / 1000)
+            : formatClock(remainingMs(clock))}
+        </div>
+
+        <p role="status" className="text-center text-lg text-muted">
+          {message}
+        </p>
+
+        {completed && <RoundSummary session={session} streak={streak} />}
+        {/* A fixed slot, so Quit never moves under a finger when a bait appears. */}
+        <div className={completed ? 'hidden' : 'flex h-16 items-center'}>
+          {offer && (
+            // Keyed, so a new button never inherits focus and a held Enter cannot click it.
+            <button
+              key={offer.key}
+              type="button"
+              onClick={() => tap(offer.type)}
+              className={`${offer.style} max-w-xs leading-tight tabular-nums`}
+            >
+              {offer.label}
+            </button>
+          )}
+        </div>
+
+        <button type="button" onClick={onQuit} className={QUIET}>
+          {completed ? 'Back to start' : 'Quit'}
+        </button>
+      </div>
+    </Room>
   )
 }

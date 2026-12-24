@@ -64,6 +64,10 @@ export const startWork = ({ task, minutes, now, id, checkIns }: WorkStart): Work
 export const isWorking = (work: WorkSession | null, now: number): work is WorkSession =>
   work !== null && now < work.endsAt
 
+// How far along it is, for the plant: 1 when the time is up.
+export const workGrowth = ({ startedAt, endsAt }: WorkSession, now: number) =>
+  Math.min(1, Math.max(0, (now - startedAt) / (endsAt - startedAt)))
+
 export function blockedSite(work: WorkSession, sites: string[], url: string, now: number) {
   const site = siteOf(url, sites)
   const { allowed } = work

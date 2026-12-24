@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { formatClock } from '../session'
 import { closeTab } from '../tabs'
 import { Shell } from './Shell'
-import { PRIMARY } from './styles'
+import { DIAL, PRIMARY } from './styles'
 
 // After a video with a pass: a warning, then the tab closes.
 export function ClosingPage({ closes }: { closes: number }) {
@@ -22,7 +22,7 @@ export function ClosingPage({ closes }: { closes: number }) {
 
   return (
     <Shell title="The video is over. This tab closes in">
-      <div role="timer" className="text-7xl font-light tabular-nums text-emerald-100">
+      <div role="timer" className={DIAL}>
         {formatClock(left)}
       </div>
       <button type="button" autoFocus onClick={closeTab} className={PRIMARY}>

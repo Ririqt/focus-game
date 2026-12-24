@@ -38,6 +38,16 @@ Not in v1: mobile, other browsers, detecting other apps or a phone.
 - Baits stay inside the page, plus tab title and favicon changes. No real browser notifications from the drill, and no imitation of OS dialogs or real brands.
 - Title and favicon baits are never penalised, because clicking the tab only returns you to the game.
 
+### Look
+
+The owner asked for a new look on 2026-12-24, because the first one was flat.
+
+- One glasshouse for every screen: a window, a bench, and the plant under its dome. Controls sit on the front of the bench, which stays dark, so text is readable in any light.
+- The light follows the rules: night turns to sunrise with growth, and the room goes dark while the plant is dimmed. A work lock grows its own plant.
+- Each colour has one job: green for actions, gold for baits and warnings, blue for dewdrops. Nothing else near the dome is small, round and bright.
+- During a drill only a slow sway, growth and light move, and dewdrops swell. With reduced motion none of it is animated.
+- SVG and CSS only: no canvas, image files, web fonts or libraries.
+
 ### Baits
 
 | Kind | Hook |

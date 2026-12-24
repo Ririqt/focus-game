@@ -141,7 +141,7 @@ function App({
   const shownStreak = streak.totalSessions ? streakLine(streak) : undefined
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-slate-950 px-6 text-slate-100">
+    <main className="relative">
       {session.phase !== 'idle' ? (
         <DrillScreen session={session} streak={streak} dispatch={dispatch} onQuit={quit} />
       ) : view === 'drill' ? (
@@ -170,7 +170,7 @@ function App({
       {running && <EyeDot awaySince={awaySince} problem={eyes.problem} />}
       {/* Last in the page, so Tab still reaches the controls of each screen first. */}
       {session.phase === 'idle' && (
-        <nav className="fixed left-4 top-4 flex gap-2">
+        <nav className="absolute left-4 top-4 z-20 flex gap-2">
           {(Object.keys(VIEWS) as View[]).map((name) => (
             <button
               key={name}
@@ -188,7 +188,7 @@ function App({
         type="button"
         aria-pressed={muted}
         onClick={() => setMuted(!muted)}
-        className={`fixed right-4 top-4 ${SMALL}`}
+        className={`absolute right-4 top-4 z-20 ${SMALL}`}
       >
         Mute
       </button>
