@@ -7,10 +7,12 @@ import {
   formatClock,
   missedBloom,
   pendingBait,
+  plantHealth,
   remainingMs,
   warmupRemainingMs,
   type BaitEvent,
   type GameSession,
+  type PlantHealth,
   type SessionAction,
 } from '../session'
 import type { DailyStreak } from '../streak'
@@ -36,6 +38,13 @@ function baitLabel({ kind, expiresAt }: BaitEvent, now: number) {
   }
 }
 
+const HEALTH_LINE: Record<PlantHealth, string> = {
+  healthy: 'Stay with it.',
+  thirsty: 'Your plant is thirsty. Catch the next dewdrop.',
+  wilting: 'Your plant is wilting. One more miss and it dies.',
+  dead: 'Your plant died of thirst. You can still finish the drill.',
+}
+
 interface DrillScreenProps {
   session: GameSession
   streak: DailyStreak
@@ -54,17 +63,18 @@ export function DrillScreen({ session, streak, best, dispatch, onQuit }: DrillSc
   const completed = session.phase === 'completed'
   const dimmed = session.phase === 'interrupted'
   const missed = completed ? missedBloom(session) : null
+  const { health, growth } = plantHealth(session)
   const bait = pendingBait(session)
   useTabBait(bait?.kind)
   const message = warming
     ? `Get ready. ${session.durationMs / 60_000} minute drill.`
     : completed
-      ? `Drill complete. ${missed ? `No bloom: ${missed}.` : 'Your plant bloomed.'}`
+      ? `Drill complete. ${missed ? `No bloom: ${missed}.` : `Your plant bloomed${health === 'healthy' ? '' : `, but it is ${health}`}.`}`
       : dimmed
         ? 'Your plant dimmed.'
         : bait?.kind === 'typo'
           ? 'Stay wiht it.'
-          : 'Stay with it.'
+          : HEALTH_LINE[health]
 
   // A stalled timer only freezes what is drawn; the real clock keeps running.
   const clock = bait?.kind === 'stalledTimer' ? { ...session, lastSeenAt: bait.shownAt } : session
@@ -91,7 +101,7 @@ export function DrillScreen({ session, streak, best, dispatch, onQuit }: DrillSc
 
   const plant = (
     <div className="relative size-full">
-      <Plant growth={session.growth} seed={session.seed} dim={dimmed} noBloom={missed !== null} />
+      <Plant growth={growth} seed={session.seed} health={health} dim={dimmed} noBloom={missed !== null} />
       {drop && (
         <button
           type="button"

@@ -28,7 +28,7 @@ Not in v1: mobile, other browsers, detecting other apps or a phone.
 
 ## 3. Drill
 
-- Length: 5-10 minutes.
+- Length: 5-15 minutes on a slider, or typed, up to 180 (owner, 2026-12-29; the 180 is Claude's).
 - A procedural SVG plant grows under a glass dome through five stages: seed, sprout, sapling, bud, bloom.
 - Baits and dewdrops appear at random 20-75 second gaps, with no rhythm to count.
 - Dewdrops are good targets: tap them. This stops "look away" from being a winning strategy.
@@ -47,6 +47,14 @@ The owner asked for a new look on 2026-12-24, because the first one was flat.
 - Each colour has one job: green for actions, gold for baits and warnings, blue for dewdrops. Nothing else near the dome is small, round and bright.
 - During a drill only a slow sway, growth and light move, and dewdrops swell. With reduced motion none of it is animated.
 - SVG and CSS only: no canvas, image files, web fonts or libraries.
+
+### Plant health
+
+The owner asked on 2026-12-29 for missed dewdrops to hurt the plant; the steps are Claude's.
+
+- Four steps: healthy, thirsty, wilting, dead. A missed dewdrop goes one step down, a catch one step back up.
+- Dead is final. The plant stops growing and cannot bloom, but the drill, its score and the streak go on.
+- It shows in the plant's colour and posture and in the status line. Baits and resilience do not change it.
 
 ### Dewdrop score
 
@@ -217,7 +225,7 @@ Each day is under 250 lines of handwritten diff (scaffold output and lockfile ex
 Proposed to fill gaps in the discussion, and confirmed by the owner on 2026-12-12.
 
 1. Resilience starts at 100. A bait click or leaving a drill costs 20, and a recovery tap returns 5.
-2. A missed dewdrop costs no resilience, but the plant blooms only if at least 60% of dewdrops were caught, so looking away cannot win.
+2. A missed dewdrop costs no resilience, but it dries the plant out (section 3, "Plant health"), and the plant blooms only if it is alive and at least 60% of dewdrops were caught, so looking away cannot win.
 3. Each time the reminder page appears counts as one strike, including after "Allow 2 minutes" runs out. Asking for a learning pass does not count.
 4. A learning pass can be requested even after the third strike. You paste the video link on the reminder page.
 5. For passes and overrides only, history also keeps the video title and your reason, so you can review them. This stores more than the "site name and time" agreed earlier.

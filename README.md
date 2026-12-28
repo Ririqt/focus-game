@@ -6,10 +6,10 @@ It is practice and friction, not treatment. "Bait Block" is a working name.
 
 ## The drill
 
-- Pick 5, 7 or 10 minutes. After a 5 second warm-up the countdown starts.
+- Drag to pick 5 to 15 minutes, or type a longer time, up to 180. After a 5 second warm-up the countdown starts.
 - The plant grows under its dome while night turns to sunrise outside the glasshouse.
 - Leave the baits alone. Clicking one dims the plant until you relight it.
-- Tap the dewdrops. Missing too many means no bloom.
+- Tap the dewdrops: they water the plant. Each one you miss dries it out a step, from thirsty to wilting to dead, and each catch brings it back a step. A dead plant stays dead and stops growing. It also needs 60% of the dewdrops to bloom.
 - Each dewdrop scores a point for every second you waited for it, twice that if you tap it within 2 seconds, and up to 25 more for catches in a row. The best score of each drill length is kept.
 - Leaving for more than 5 seconds costs resilience, and after 60 seconds the drill is abandoned.
 - A reload keeps a running drill.

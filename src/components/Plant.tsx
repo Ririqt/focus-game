@@ -1,18 +1,26 @@
 import type { ReactNode } from 'react'
 import { random } from '../schedule'
-import { plantStage, type PlantStage } from '../session'
+import { HEALTH, plantStage, type PlantHealth, type PlantStage } from '../session'
 
 const LEAVES: Record<PlantStage, number> = { seed: 0, sprout: 2, sapling: 5, bud: 8, bloom: 8 }
 // The growth at which each leaf appears, small. From there it unfolds.
 const BORN = [0.1, 0.13, 0.35, 0.39, 0.44, 0.65, 0.7, 0.75]
 const DOME = 'M28 197V104a72 76 0 0 1 144 0v93a72 7 0 0 1-144 0Z'
 const PETAL = 'M0 0C-10-7-11-22 0-29C11-22 10-7 0 0Z'
+// Leaf, leaf shade, stalk and petal colours, from fresh to dried out.
+const COLOURS: Record<PlantHealth, { leaf: string[]; shade: string; stalk: string[]; petal: string[] }> = {
+  healthy: { leaf: ['#2f8a52', '#8fd873'], shade: '#1d6b45', stalk: ['#8ccf6d', '#2f7a49'], petal: ['#ffd9e1', '#f5839f', '#b8315c'] },
+  thirsty: { leaf: ['#7d9440', '#d3d066'], shade: '#5f7431', stalk: ['#b9c463', '#6f8038'], petal: ['#f7dcd6', '#dd909a', '#9c4a5c'] },
+  wilting: { leaf: ['#9a7a30', '#d9b352'], shade: '#7a5a24', stalk: ['#bd9d50', '#7b6230'], petal: ['#e6cdb8', '#bd8576', '#7d4a48'] },
+  dead: { leaf: ['#54402f', '#8a6c50'], shade: '#3d2d21', stalk: ['#80654c', '#46352a'], petal: ['#927a68', '#6b5344', '#433229'] },
+}
 const between = (value: number, from: number, to: number) =>
   Math.min(1, Math.max(0, (value - from) / (to - from)))
 
 interface PlantProps {
   growth: number
   seed: number
+  health?: PlantHealth
   dim?: boolean
   noBloom?: boolean
 }
@@ -24,12 +32,18 @@ const Layer = ({ className = '', children }: { className?: string; children: Rea
 )
 
 // Fills whatever box it is given. Dewdrops are placed over the same box.
-export function Plant({ growth, seed, dim, noBloom }: PlantProps) {
+export function Plant({ growth, seed, health = 'healthy', dim, noBloom }: PlantProps) {
   const grown = plantStage(growth)
   const stage = grown === 'bloom' && noBloom ? 'bud' : grown
   const next = random(seed)
-  const lean = next() * 22 - 11
-  const height = 16 + growth * 90
+  const upright = next() * 22 - 11
+  // Without water the stem leans over, the leaves hang and the flower nods.
+  const dry = HEALTH.indexOf(health)
+  const side = upright < 0 ? -1 : 1
+  const lean = upright + side * dry * 6 * Math.min(1, growth * 2)
+  const height = (16 + growth * 90) * (1 - dry * 0.05)
+  const nod = lean + side * dry * 32
+  const colours = COLOURS[health]
   const top = { x: 100 + lean, y: 186 - height }
   const bend = { x: 100 - lean, y: 186 - height / 2 }
 
@@ -40,18 +54,18 @@ export function Plant({ growth, seed, dim, noBloom }: PlantProps) {
   })
 
   const leaves = Array.from({ length: LEAVES[stage] }, (_, i) => {
-    const side = i % 2 ? 1 : -1
+    const way = i % 2 ? 1 : -1
     const { x, y } = stem(0.16 + i * 0.095)
-    const angle = 4 + next() * 30
+    const angle = 4 + next() * 30 - dry * 27
     const size = (1.12 - i * 0.07) * (0.3 + 0.7 * between(growth, BORN[i], BORN[i] + 0.3))
     return (
       <g
         key={i}
         data-part="leaf"
-        transform={`translate(${x} ${y}) scale(${side * size} ${size}) rotate(${-angle})`}
+        transform={`translate(${x} ${y}) scale(${way * size} ${size}) rotate(${-angle})`}
       >
         <path d="M0 0C6-12 22-15 36-4C24 6 9 8 0 0Z" fill="url(#leaf)" />
-        <path d="M0 0C12-4 24-5 36-4C24 6 9 8 0 0Z" fill="#1d6b45" fillOpacity=".55" />
+        <path d="M0 0C12-4 24-5 36-4C24 6 9 8 0 0Z" fill={colours.shade} fillOpacity=".55" />
         <path
           d="M0 0C12-4 24-5 36-4M9-3L14-9M17-4.5L23-9.5M12-3L17 3M20-4.5L25 0"
           fill="none"
@@ -66,7 +80,7 @@ export function Plant({ growth, seed, dim, noBloom }: PlantProps) {
   const swell = 0.45 + 0.55 * between(growth, 0.65, 0.95)
 
   return (
-    <div role="img" aria-label={`Plant: ${stage}${dim ? ', dimmed' : ''}`} className="relative size-full">
+    <div role="img" aria-label={`Plant: ${stage}${dry ? `, ${health}` : ''}${dim ? ', dimmed' : ''}`} className="relative size-full">
       <Layer>
         <defs>
           <radialGradient id="glow">
@@ -94,17 +108,17 @@ export function Plant({ growth, seed, dim, noBloom }: PlantProps) {
             <stop offset="1" stopColor="#2c5433" />
           </linearGradient>
           <linearGradient id="leaf" x2="1" y2=".3">
-            <stop offset="0" stopColor="#2f8a52" />
-            <stop offset="1" stopColor="#8fd873" />
+            <stop offset="0" stopColor={colours.leaf[0]} />
+            <stop offset="1" stopColor={colours.leaf[1]} />
           </linearGradient>
           <linearGradient id="stalk">
-            <stop offset="0" stopColor="#8ccf6d" />
-            <stop offset="1" stopColor="#2f7a49" />
+            <stop offset="0" stopColor={colours.stalk[0]} />
+            <stop offset="1" stopColor={colours.stalk[1]} />
           </linearGradient>
           <linearGradient id="petal" x2="0" y2="1">
-            <stop offset="0" stopColor="#ffd9e1" />
-            <stop offset=".6" stopColor="#f5839f" />
-            <stop offset="1" stopColor="#b8315c" />
+            <stop offset="0" stopColor={colours.petal[0]} />
+            <stop offset=".6" stopColor={colours.petal[1]} />
+            <stop offset="1" stopColor={colours.petal[2]} />
           </linearGradient>
           <linearGradient id="glass">
             <stop offset="0" stopColor="#e4fbff" stopOpacity=".34" />
@@ -123,7 +137,7 @@ export function Plant({ growth, seed, dim, noBloom }: PlantProps) {
           rx="86"
           ry="86"
           fill="url(#glow)"
-          opacity={dim ? 0 : 0.25 + 0.75 * growth}
+          opacity={dim ? 0 : (0.25 + 0.75 * growth) * (1 - dry / 3)}
           className="motion-safe:transition-opacity motion-safe:duration-1000"
         />
         <path d="M36 197C48 184 78 181 100 182S152 184 164 197A66 6 0 0 1 36 197Z" fill="url(#soil)" />
@@ -139,8 +153,8 @@ export function Plant({ growth, seed, dim, noBloom }: PlantProps) {
       >
         {stage === 'seed' ? (
           <g data-part="seed" transform={`translate(${100 + lean / 2} 181) rotate(${lean})`}>
-            <path d="M-9 1C-8-7 6-9 9-1C8 6-6 7-9 1Z" fill="#c98a4b" />
-            <path d="M-6-1C-3-5 3-6 6-3" fill="none" stroke="#f3cf9a" strokeWidth="1.5" strokeLinecap="round" />
+            <path d="M-9 1C-8-7 6-9 9-1C8 6-6 7-9 1Z" fill={health === 'dead' ? '#5a4332' : '#c98a4b'} />
+            <path d="M-6-1C-3-5 3-6 6-3" fill="none" stroke={health === 'dead' ? '#80654c' : '#f3cf9a'} strokeWidth="1.5" strokeLinecap="round" />
           </g>
         ) : (
           <>
@@ -153,10 +167,10 @@ export function Plant({ growth, seed, dim, noBloom }: PlantProps) {
           </>
         )}
         {stage === 'bud' && (
-          <g data-part="bud" transform={`translate(${top.x} ${top.y + 2}) rotate(${lean}) scale(${swell})`}>
+          <g data-part="bud" transform={`translate(${top.x} ${top.y + 2}) rotate(${nod}) scale(${swell})`}>
             <path d="M0 0C-12-5-11-21 0-31C11-21 12-5 0 0Z" fill="url(#petal)" />
-            <path d="M0-2C-3-12-2-22 0-31C5-22 6-10 0-2Z" fill="#b8315c" fillOpacity=".5" />
-            <path d="M0 2C-13-1-13-12-9-18C-6-12-3-9 0-6C3-9 6-12 9-18C13-12 13-1 0 2Z" fill="#3f9458" />
+            <path d="M0-2C-3-12-2-22 0-31C5-22 6-10 0-2Z" fill={colours.petal[2]} fillOpacity=".5" />
+            <path d="M0 2C-13-1-13-12-9-18C-6-12-3-9 0-6C3-9 6-12 9-18C13-12 13-1 0 2Z" fill={colours.stalk[1]} />
           </g>
         )}
         {stage === 'bloom' && (

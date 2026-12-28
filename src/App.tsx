@@ -6,7 +6,6 @@ import { HistoryScreen } from './components/HistoryScreen'
 import { SMALL } from './components/styles'
 import { WorkForm } from './components/WorkForm'
 import { WorkScreen } from './components/WorkScreen'
-import type { DrillMinutes } from './config'
 import { FIRST_CLIMB, type Climb } from './schedule'
 import {
   ABANDONED_SESSION,
@@ -118,7 +117,7 @@ function App({
     void saveBest(bestAfter(best, session))
   }, [session, best])
 
-  function start(minutes: DrillMinutes) {
+  function start(minutes: number) {
     // Browsers only let audio begin inside a click, so this cannot wait for an effect.
     sound.unlock()
     dispatch({

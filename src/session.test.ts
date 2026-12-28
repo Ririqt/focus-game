@@ -9,6 +9,7 @@ import {
   IDLE_SESSION,
   missedBloom,
   pendingBait,
+  plantHealth,
   plantStage,
   remainingMs,
   sessionReducer,
@@ -169,7 +170,7 @@ describe('bloom', () => {
     for (let n = 0; n < 8; n++) {
       const caught = catching(n)
       const shown = dewdrops(7, 300_000, FIRST_CLIMB, caught).ats.length
-      expect(missedBloom({ ...done, caught }) === null).toBe(n * 5 >= shown * 3)
+      expect(missedBloom({ ...done, caught }) === null).toBe(n * 5 >= shown * 3 && shown - n < 3)
     }
     // A level too high for any dewdrop to fit leaves nothing to miss.
     expect(missedBloom({ ...done, climb: [[400, 500]] })).toBeNull()
@@ -189,6 +190,34 @@ describe('bloom', () => {
     expect(missedBloom(full)).toBeNull()
     expect(missedBloom(act(full, 'bait', on('earlyHarvest', 500)))).toContain('early')
     expect(missedBloom({ ...full, resilience: 0 })).toContain('resilience')
+  })
+})
+
+describe('plant health', () => {
+  // Every dewdrop is missed unless its index is in `taps`.
+  const healthAfter = (taps: number[], gone: number) => {
+    const caught: number[] = []
+    const ats = () => dewdrops(7, 300_000, FIRST_CLIMB, caught).ats
+    for (let i = 0; i < gone; i++) if (taps.includes(i)) caught.push(ats()[i])
+    return plantHealth({ ...tick(6000 + ats()[gone - 1] + 8000), caught })
+  }
+
+  it('gets worse with each missed dewdrop, only once it is gone, and ends in death', () => {
+    const [first] = dewdrops(7, 300_000, FIRST_CLIMB, []).ats
+    expect(plantHealth(tick(6000 + first + 7999)).health).toBe('healthy')
+    expect([1, 2, 3].map((gone) => healthAfter([], gone).health)).toEqual(['thirsty', 'wilting', 'dead'])
+  })
+
+  it('recovers one step for each catch', () => {
+    expect(healthAfter([1], 2).health).toBe('healthy')
+    expect(healthAfter([2], 3).health).toBe('thirsty')
+  })
+
+  it('stays dead and stops growing, whatever is caught later', () => {
+    const dead = healthAfter([], 3)
+    expect(dead.growth).toBeLessThan(1)
+    expect(healthAfter([3, 4], 5)).toEqual(dead)
+    expect(missedBloom(tick(999_999))).toContain('thirst')
   })
 })
 

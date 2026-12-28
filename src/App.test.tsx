@@ -9,15 +9,16 @@ import { IDLE_SESSION, sessionReducer } from './session'
 import { loadBest, loadClimb, loadMuted, loadNoise, loadSession, loadStreak } from './storage'
 import { NO_STREAK, recordDrill } from './streak'
 
-const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name })
+const slider = () => screen.getByRole<HTMLInputElement>('slider', { name: 'Drill length' })
+const typed = () => screen.getByRole<HTMLInputElement>('spinbutton', { name: 'Minutes' })
 const start = () => screen.getByRole('button', { name: 'Start' })
 
 describe('idle screen', () => {
-  it('shows the name and three lengths with 5 minutes chosen', () => {
+  it('shows the name and a slider from 5 to 15 minutes, at 5', () => {
     render(<App />)
     expect(screen.getByRole('heading', { name: APP_NAME })).toBeTruthy()
-    expect(screen.getAllByRole('radio')).toHaveLength(3)
-    expect(radio('5 min').checked).toBe(true)
+    expect([slider().min, slider().max, slider().value]).toEqual(['5', '15', '5'])
+    expect(typed().value).toBe('5')
   })
 
   it('starts the default length when nothing is touched', async () => {
@@ -28,16 +29,24 @@ describe('idle screen', () => {
 
   it('starts the chosen length', async () => {
     render(<App />)
-    await userEvent.click(radio('10 min'))
+    fireEvent.change(slider(), { target: { value: '12' } })
+    expect(typed().value).toBe('12')
     await userEvent.click(start())
-    expect(screen.getByRole('status').textContent).toBe('Get ready. 10 minute drill.')
+    expect(screen.getByRole('status').textContent).toBe('Get ready. 12 minute drill.')
   })
 
-  it('works with the keyboard only', async () => {
+  it('takes a typed length past the end of the slider', async () => {
     render(<App />)
-    await userEvent.tab()
-    await userEvent.keyboard('{ArrowRight}{Enter}')
-    expect(screen.getByRole('status').textContent).toBe('Get ready. 7 minute drill.')
+    await userEvent.clear(typed())
+    await userEvent.type(typed(), '40{Enter}')
+    expect(screen.getByRole('status').textContent).toBe('Get ready. 40 minute drill.')
+  })
+
+  it.each(['4', '181', '7.5', ''])('does not start with "%s" minutes', async (minutes) => {
+    render(<App />)
+    fireEvent.change(typed(), { target: { value: minutes } })
+    await userEvent.click(start())
+    expect(start()).toBeTruthy()
   })
 })
 
@@ -67,11 +76,11 @@ describe('drill countdown', () => {
     expect(timer.textContent).toBe('4:59')
 
     pass(149_000)
-    expect(plant()).toBe('Plant: sapling')
+    expect(plant()).toMatch(/, dead$/)
     pass(150_000)
     // Nobody tapped a dewdrop: looking away does not win the bloom.
-    expect(status()).toBe('Drill complete. No bloom: too many dewdrops got away.')
-    expect(plant()).toBe('Plant: bud')
+    expect(status()).toBe('Drill complete. No bloom: your plant died of thirst.')
+    expect(plant()).toMatch(/, dead$/)
     fireEvent.click(screen.getByRole('button', { name: 'Back to start' }))
     expect(document.activeElement).toBe(start())
   })
@@ -96,7 +105,7 @@ describe('drill countdown', () => {
     expect(screen.getByText('New best for 5 minutes!')).toBeTruthy()
     // The next drill starts higher: no dewdrop in its first 20 seconds.
     fireEvent.click(button('Back to start')!)
-    expect(screen.getByRole('radio', { name: `5 min Best ${best}` })).toBeTruthy()
+    expect(screen.getByText(`Best for 5 minutes: ${best}`)).toBeTruthy()
     fireEvent.click(start())
     for (let second = 0; second < 26; second++, pass(1000)) expect(button('Catch dewdrop')).toBeNull()
   })

@@ -25,4 +25,18 @@ describe('Plant', () => {
       [0, 1, 8, 0, 8],
     ])
   })
+
+  it('looks different at every step of health, and says so', () => {
+    const drawn = (['healthy', 'thirsty', 'wilting', 'dead'] as const).map((health) => {
+      const { container } = render(<Plant growth={0.5} seed={7} health={health} />)
+      return container.querySelector('[role=img]')!
+    })
+    expect(drawn.map((plant) => plant.getAttribute('aria-label'))).toEqual([
+      'Plant: sapling',
+      'Plant: sapling, thirsty',
+      'Plant: sapling, wilting',
+      'Plant: sapling, dead',
+    ])
+    expect(new Set(drawn.map((plant) => plant.innerHTML)).size).toBe(4)
+  })
 })

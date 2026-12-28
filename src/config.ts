@@ -1,9 +1,9 @@
 // Working name: the owner will rename the game later.
 export const APP_NAME = 'Bait Block'
 
-export const DRILL_MINUTES = [5, 7, 10] as const
-export type DrillMinutes = (typeof DRILL_MINUTES)[number]
-export const DEFAULT_MINUTES: DrillMinutes = 5
+// The slider runs from min to max. A longer drill, up to the limit, can be typed.
+export const DRILL_MINUTES = { min: 5, max: 15, limit: 180 }
+export const DEFAULT_MINUTES = 5
 export const WORK_MINUTES = [25, 50, 90] as const
 export type WorkMinutes = (typeof WORK_MINUTES)[number]
 export const DEFAULT_WORK_MINUTES: WorkMinutes = 25

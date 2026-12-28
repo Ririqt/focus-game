@@ -227,12 +227,29 @@ export function activeDewdrop(session: GameSession, now = session.lastSeenAt) {
 export const dewdropCount = (session: GameSession) => dewdropsOf(session).ats.length
 export const climbAfter = (session: GameSession) => dewdropsOf(session).climb
 
+// Missed dewdrops dry the plant out one step at a time and a catch waters it back one step.
+// Death is final, and `growth` is where the plant stopped.
+export const HEALTH = ['healthy', 'thirsty', 'wilting', 'dead'] as const
+export type PlantHealth = (typeof HEALTH)[number]
+
+export function plantHealth(session: GameSession): { health: PlantHealth; growth: number } {
+  const elapsed = elapsedMs(session)
+  let dry = 0
+  for (const at of dewdropsOf(session).ats) {
+    if (session.caught.includes(at)) dry = Math.max(0, dry - 1)
+    else if (elapsed < at + CUE_MS) break // still there, or still to come
+    else if (HEALTH[++dry] === 'dead') return { health: 'dead', growth: (at + CUE_MS) / session.durationMs }
+  }
+  return { health: HEALTH[dry], growth: session.growth }
+}
+
 // Why a drill would end without a bloom, or null if nothing stands in the way.
 export function missedBloom(session: GameSession) {
   const { resilience, baits, caught } = session
   if (resilience <= 0) return 'your resilience ran out'
   if (baits.some((bait) => bait.kind === 'earlyHarvest' && bait.outcome === 'clicked'))
     return 'the bloom was collected early'
+  if (plantHealth(session).health === 'dead') return 'your plant died of thirst'
   // 60% of every dewdrop shown, so looking away cannot win. With none shown, none was missed.
   return caught.length * 5 < dewdropCount(session) * 3 ? 'too many dewdrops got away' : null
 }

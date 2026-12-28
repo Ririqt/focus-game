@@ -42,8 +42,20 @@ it.each([
 it('misspells its own message for the typo, and only then', () => {
   const { rerender } = render(screenOf(showing('typo')))
   expect(screen.getByRole('status').textContent).toBe('Stay wiht it.')
-  rerender(screenOf({ ...drill, phase: 'focused', lastSeenAt: 70_000 }))
+  rerender(screenOf({ ...drill, phase: 'focused', lastSeenAt: 6000 }))
   expect(screen.getByRole('status').textContent).toBe('Stay with it.')
+})
+
+it('says what missed dewdrops do to the plant', () => {
+  const { ats } = dewdrops(7, 300_000, FIRST_CLIMB, [])
+  const after = (gone: number) => screenOf({ ...drill, phase: 'focused', lastSeenAt: 5000 + ats[gone - 1] + 8000 })
+  const { rerender } = render(after(1))
+  expect(screen.getByRole('status').textContent).toMatch(/thirsty/)
+  rerender(after(2))
+  expect(screen.getByRole('status').textContent).toMatch(/wilting/)
+  rerender(after(3))
+  expect(screen.getByRole('status').textContent).toMatch(/died of thirst/)
+  expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(/dead/)
 })
 
 it('counts the seed down on one and the same button', () => {
